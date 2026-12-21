@@ -1,4 +1,9 @@
 import { LAYOUT_INTENTS, normalizeLayoutIntent, type LayoutIntent } from './layout-intent'
+import {
+  expandLayoutVariants,
+  type LayoutVariantSlot,
+  type LayoutVariantSource
+} from './layout-master-variants'
 
 export const MASTER_LAYOUTS_FILENAME = 'layouts.json'
 export const MASTER_LAYOUTS_RELATIVE_PATH = `master/${MASTER_LAYOUTS_FILENAME}`
@@ -592,13 +597,20 @@ const cloneTemplate = (template: LayoutMasterTemplate): LayoutMasterTemplate => 
   slots: template.slots.map(cloneSlot)
 })
 
-const LAYOUT_MASTER_TEMPLATES: LayoutMasterTemplate[] = LAYOUT_MASTER_TEMPLATE_DEFINITIONS.map(
+const LAYOUT_MASTER_BASES: LayoutVariantSource[] = LAYOUT_MASTER_TEMPLATE_DEFINITIONS.map(
   (template) => ({
     ...template,
-    layoutContractVersion: LAYOUT_CONTRACT_VERSION,
-    slots: (LAYOUT_MASTER_SLOTS[template.id] || []).map(cloneSlot)
+    slots: (LAYOUT_MASTER_SLOTS[template.id] || []) as LayoutVariantSlot[]
   })
 )
+
+const LAYOUT_MASTER_TEMPLATES: LayoutMasterTemplate[] = expandLayoutVariants(
+  LAYOUT_MASTER_BASES
+).map((template) => ({
+  ...(template as unknown as LayoutMasterTemplateDefinition),
+  layoutContractVersion: LAYOUT_CONTRACT_VERSION,
+  slots: template.slots.map((slot) => cloneSlot(slot as unknown as LayoutSlot))
+}))
 
 const DEFAULT_LAYOUT_MAPPINGS: Record<LayoutIntent, string> = {
   cover: 'cover-statement',
