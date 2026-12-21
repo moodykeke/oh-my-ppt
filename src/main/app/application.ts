@@ -23,6 +23,7 @@ import { backfillUserStylePackagesFromDatabase, setStyleDb } from '../styles/cat
 import { createRuntimeCredentials } from '../ipc/runtime/credentials'
 import { applyProxy } from '../utils/proxy'
 import { configureLogging, scheduleUpdateNotification } from './lifecycle'
+import { startMcpServer, type McpServerHandle } from '../mcp/server'
 import { createTray, destroyTray, showTrayHideBalloon } from './tray'
 import { createMainWindow, showMainWindow } from './window'
 import { attachWindowControlStateEvents, registerWindowControlHandlers } from './window-controls'
@@ -34,6 +35,7 @@ export class MainApplication {
   private agentManager: AgentManager | null = null
   private isShuttingDown = false
   private isTrayEnabled = false
+  private mcpServer: McpServerHandle | null = null
 
   focusMainWindow(): void {
     log.info('[app] second instance requested; focusing existing window')
@@ -130,6 +132,16 @@ export class MainApplication {
     registerWindowControlHandlers()
     scheduleUpdateNotification(window)
 
+    void startMcpServer({ db: this.db, version: app.getVersion(), logger: log })
+      .then((handle) => {
+        this.mcpServer = handle
+      })
+      .catch((error) => {
+        log.warn('[mcp] start failed', {
+          message: error instanceof Error ? error.message : String(error)
+        })
+      })
+
     try {
       const savedSettings = await this.db.getAllSettings()
       const proxyUrl =
@@ -172,6 +184,8 @@ export class MainApplication {
     if (this.isShuttingDown) return
     this.isShuttingDown = true
     destroyTray()
+    void this.mcpServer?.close()
+    this.mcpServer = null
     if (this.db) {
       void this.db.close().catch((error) => {
         log.warn('[app] failed to close database on before-quit', {

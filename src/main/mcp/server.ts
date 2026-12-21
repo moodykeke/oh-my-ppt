@@ -1,0 +1,317 @@
+// [INPUT]: 依赖 node:http 与 node:crypto 提供本地端点和每次启动生成的访问令牌；依赖 PPTDatabase 读取样式、会话与页面。
+// [OUTPUT]: 导出 startMcpServer，返回端口、令牌与关闭函数。
+// [POS]: main 进程内的 MCP 端点，供外部 Agent 只读访问已安装样式与本地会话；不参与渲染、生成与导出。
+// [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+
+import { randomBytes } from 'node:crypto'
+import http from 'node:http'
+import type { PPTDatabase } from '../db/database'
+
+const PROTOCOL_VERSION = '2025-03-26'
+const SERVER_NAME = 'oh-my-ppt'
+const DEFAULT_PORT = 22470
+
+type JsonRpcId = string | number | null
+
+interface JsonRpcRequest {
+  jsonrpc: '2.0'
+  id?: JsonRpcId
+  method: string
+  params?: unknown
+}
+
+interface ToolDefinition {
+  name: string
+  description: string
+  inputSchema: Record<string, unknown>
+}
+
+interface Logger {
+  info: (message: string, meta?: unknown) => void
+  warn: (message: string, meta?: unknown) => void
+}
+
+export interface McpServerOptions {
+  db: PPTDatabase
+  version: string
+  logger?: Logger
+}
+
+export interface McpServerHandle {
+  port: number
+  token: string
+  close: () => Promise<void>
+}
+
+const TOOLS: ToolDefinition[] = [
+  {
+    name: 'app_status',
+    description: 'Return the local app version, platform and whether the workspace database is ready.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false }
+  },
+  {
+    name: 'list_styles',
+    description: 'List installed presentation styles with id, display names, category and version.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: { type: 'number', minimum: 1, maximum: 500, description: 'Maximum number of styles to return.' }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'list_sessions',
+    description: 'List recent deck sessions ordered by last update, including page counts.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: { type: 'number', minimum: 1, maximum: 100, description: 'Maximum number of sessions to return.' }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'get_session',
+    description: 'Return one deck session plus its page list (page number, id, file slug, status).',
+    inputSchema: {
+      type: 'object',
+      properties: { sessionId: { type: 'string', description: 'Session id from list_sessions.' } },
+      required: ['sessionId'],
+      additionalProperties: false
+    }
+  }
+]
+
+const readBody = (request: http.IncomingMessage, limitBytes = 1024 * 1024): Promise<string> =>
+  new Promise((resolve, reject) => {
+    let size = 0
+    const chunks: Buffer[] = []
+    request.on('data', (chunk: Buffer) => {
+      size += chunk.length
+      if (size > limitBytes) {
+        reject(new Error('payload too large'))
+        request.destroy()
+        return
+      }
+      chunks.push(chunk)
+    })
+    request.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+    request.on('error', reject)
+  })
+
+const sendJson = (response: http.ServerResponse, status: number, payload: unknown): void => {
+  const body = JSON.stringify(payload)
+  response.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body)
+  })
+  response.end(body)
+}
+
+const jsonRpcResult = (id: JsonRpcId, result: unknown) => ({ jsonrpc: '2.0', id, result })
+const jsonRpcError = (id: JsonRpcId, code: number, message: string) => ({
+  jsonrpc: '2.0',
+  id,
+  error: { code, message }
+})
+
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+
+const clampLimit = (value: unknown, fallback: number, max: number): number => {
+  const parsed = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.max(1, Math.min(max, Math.floor(parsed)))
+}
+
+const textContent = (payload: unknown) => ({
+  content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+  structuredContent: payload
+})
+
+export async function startMcpServer(options: McpServerOptions): Promise<McpServerHandle> {
+  const token = randomBytes(24).toString('hex')
+  const { db, version, logger } = options
+
+  const callTool = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
+    if (name === 'app_status') {
+      return {
+        name: SERVER_NAME,
+        version,
+        platform: process.platform,
+        databaseReady: true,
+        protocolVersion: PROTOCOL_VERSION
+      }
+    }
+    if (name === 'list_styles') {
+      const limit = clampLimit(args.limit, 100, 500)
+      const rows = await db.listStyleRows()
+      return {
+        total: rows.length,
+        styles: rows.slice(0, limit).map((row) => ({
+          id: row.id,
+          style: row.style,
+          name: row.styleName,
+          nameZh: row.styleNameZh,
+          nameEn: row.styleNameEn,
+          category: row.category,
+          version: row.version,
+          active: row.active
+        }))
+      }
+    }
+    if (name === 'list_sessions') {
+      const limit = clampLimit(args.limit, 20, 100)
+      const rows = await db.listSessionsWithPageCounts(limit, 0)
+      return {
+        sessions: rows.map((row) => ({
+          id: row.session.id,
+          title: row.session.title,
+          topic: row.session.topic,
+          styleId: row.session.styleId,
+          status: row.session.status,
+          pageCount: row.pageCount,
+          updatedAt: row.session.updated_at
+        }))
+      }
+    }
+    if (name === 'get_session') {
+      const sessionId = typeof args.sessionId === 'string' ? args.sessionId.trim() : ''
+      if (!sessionId) throw new Error('sessionId is required')
+      const session = await db.getSession(sessionId)
+      if (!session) throw new Error(`session not found: ${sessionId}`)
+      const pages = await db.listSessionPages(sessionId)
+      return {
+        session: {
+          id: session.id,
+          title: session.title,
+          topic: session.topic,
+          styleId: session.styleId,
+          status: session.status,
+          slideWidth: session.slideWidth,
+          slideHeight: session.slideHeight
+        },
+        pages: pages.map((page) => ({
+          id: page.id,
+          pageNumber: page.page_number,
+          fileSlug: page.file_slug,
+          status: page.status,
+          title: page.title
+        }))
+      }
+    }
+    throw new Error(`unknown tool: ${name}`)
+  }
+
+  const handleRequest = async (request: JsonRpcRequest): Promise<unknown> => {
+    const { id = null, method, params } = request
+    if (method === 'initialize') {
+      const requested = asRecord(params).protocolVersion
+      return jsonRpcResult(id, {
+        protocolVersion: typeof requested === 'string' ? requested : PROTOCOL_VERSION,
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: SERVER_NAME, version }
+      })
+    }
+    if (method === 'ping') return jsonRpcResult(id, {})
+    if (method === 'tools/list') return jsonRpcResult(id, { tools: TOOLS })
+    if (method === 'tools/call') {
+      const payload = asRecord(params)
+      const name = typeof payload.name === 'string' ? payload.name : ''
+      try {
+        const result = await callTool(name, asRecord(payload.arguments))
+        return jsonRpcResult(id, textContent(result))
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        return jsonRpcResult(id, {
+          content: [{ type: 'text', text: message }],
+          isError: true
+        })
+      }
+    }
+    return jsonRpcError(id, -32601, `method not found: ${method}`)
+  }
+
+  const server = http.createServer((request, response) => {
+    const url = new URL(request.url || '/', 'http://127.0.0.1')
+    if (request.method === 'GET' && url.pathname === '/health') {
+      sendJson(response, 200, { ok: true, name: SERVER_NAME, version })
+      return
+    }
+    if (request.method !== 'POST' || url.pathname !== '/mcp') {
+      sendJson(response, 404, { error: 'not found' })
+      return
+    }
+
+    const header = request.headers.authorization || ''
+    const bearer = header.startsWith('Bearer ') ? header.slice(7) : ''
+    const provided = bearer || (typeof request.headers['x-mcp-token'] === 'string' ? request.headers['x-mcp-token'] : '')
+    if (provided !== token) {
+      sendJson(response, 401, { error: 'unauthorized' })
+      return
+    }
+
+    void readBody(request)
+      .then((raw) => {
+        const parsed = JSON.parse(raw) as JsonRpcRequest | JsonRpcRequest[]
+        if (Array.isArray(parsed)) {
+          return Promise.all(parsed.map((item) => handleRequest(item))).then((results) => {
+            const notifications = results.filter((item) => item !== null)
+            if (notifications.length === 0) {
+              response.writeHead(202).end()
+              return
+            }
+            sendJson(response, 200, notifications)
+          })
+        }
+        if (parsed.method === 'notifications/initialized' || parsed.id === undefined) {
+          response.writeHead(202).end()
+          return
+        }
+        return handleRequest(parsed).then((result) => sendJson(response, 200, result))
+      })
+      .catch((error) => {
+        const message = error instanceof Error ? error.message : String(error)
+        sendJson(response, 400, jsonRpcError(null, -32700, message))
+      })
+  })
+
+  const listen = (port: number): Promise<number> =>
+    new Promise((resolve, reject) => {
+      const onError = (error: NodeJS.ErrnoException) => {
+        server.removeListener('error', onError)
+        reject(error)
+      }
+      server.once('error', onError)
+      server.listen(port, '127.0.0.1', () => {
+        server.removeListener('error', onError)
+        const address = server.address()
+        resolve(typeof address === 'object' && address ? address.port : port)
+      })
+    })
+
+  let port = 0
+  try {
+    port = await listen(DEFAULT_PORT)
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code !== 'EADDRINUSE') throw error
+    port = await listen(0)
+  }
+
+  logger?.info('[mcp] server listening', {
+    url: `http://127.0.0.1:${port}/mcp`,
+    token,
+    tools: TOOLS.map((tool) => tool.name)
+  })
+
+  return {
+    port,
+    token,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve())
+      })
+  }
+}
