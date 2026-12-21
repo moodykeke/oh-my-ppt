@@ -29,7 +29,7 @@ import { registerHistoryHandlers } from '../history/handlers'
 import { registerPresentationHandlers } from '../session/presentation-handlers'
 import { registerSpeechHandlers } from '../speech/handlers'
 import { registerThinkingHandlers } from './thinking/thinking-handlers'
-import { registerTemplateHandlers } from '../templates/template-handlers'
+import { registerTemplateHandlers, type TemplateBridge } from '../templates/template-handlers'
 import { registerImageGenerationHandlers } from '../image-generation/handlers'
 import { registerImageGenerationHistoryHandlers } from '../image-generation/handlers-history'
 import { registerImageFulfillmentHandlers } from '../image-generation/fulfillment-handlers'
@@ -51,7 +51,7 @@ export function setupIPC(
   mainWindow: BrowserWindow,
   db: PPTDatabase,
   agentManager: AgentManager
-): { generation: GenerationBridge; exports: ExportBridge } {
+): { generation: GenerationBridge; exports: ExportBridge; templates: TemplateBridge } {
   const runtimeEvents = new TypedEventBus({
     onListenerError: (error, event) => {
       console.warn('[runtime:event] listener failed', {
@@ -187,12 +187,12 @@ export function setupIPC(
   registerPresentationHandlers(context)
   registerSpeechHandlers(context)
   registerThinkingHandlers(context)
-  registerTemplateHandlers(context)
+  const templateBridge = registerTemplateHandlers(context)
   registerImageGenerationHandlers(context, jobCoordinator, runtimeEvents)
   registerImageFulfillmentHandlers(context, jobCoordinator)
   registerImageGenerationHistoryHandlers(context)
   registerHtmlEditorHandlers(context)
   registerHtmlEditorAiHandlers(context)
   registerPluginHandlers()
-  return { generation: generationBridge, exports: exportBridge }
+  return { generation: generationBridge, exports: exportBridge, templates: templateBridge }
 }

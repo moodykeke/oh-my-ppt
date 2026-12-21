@@ -10,6 +10,7 @@ import { app } from 'electron'
 import type { PPTDatabase } from '../db/database'
 import type { GenerationBridge } from '../generation/handlers'
 import type { ExportBridge } from '../io/export-handlers'
+import type { TemplateBridge } from '../templates/template-handlers'
 import { executeDeckGeneration, resolveDeckContext } from '../generation/deck-flow'
 import {
   executeAddPageGeneration,
@@ -50,6 +51,7 @@ export interface McpServerOptions {
   logger?: Logger
   generation?: GenerationBridge
   exports?: ExportBridge
+  templates?: TemplateBridge
 }
 
 export interface McpServerHandle {
@@ -170,6 +172,33 @@ const TOOLS: ToolDefinition[] = [
     description:
       'List local deck templates (created from sessions or imported PPTX) with id, title and page count.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false }
+  },
+  {
+    name: 'create_template',
+    description:
+      'Save an existing session as a reusable local template. Requires at least one completed page.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sessionId: { type: 'string', description: 'Session id to capture as a template.' }
+      },
+      required: ['sessionId'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'create_session_from_template',
+    description: 'Create a new deck session from a local template id.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        templateId: { type: 'string', description: 'Template id from list_templates.' },
+        title: { type: 'string', description: 'Optional deck title.' },
+        pageCount: { type: 'number', description: 'Optional page count override.' }
+      },
+      required: ['templateId'],
+      additionalProperties: false
+    }
   },
   {
     name: 'list_plugins',
@@ -477,6 +506,25 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
           tags: item.tags
         }))
       }
+    }
+    if (name === 'create_template') {
+      const bridge = options.templates
+      if (!bridge) throw new Error('template bridge is unavailable')
+      const sessionId = typeof args.sessionId === 'string' ? args.sessionId.trim() : ''
+      if (!sessionId) throw new Error('sessionId is required')
+      return bridge.createFromSession(sessionId)
+    }
+    if (name === 'create_session_from_template') {
+      const bridge = options.templates
+      if (!bridge) throw new Error('template bridge is unavailable')
+      const templateId = typeof args.templateId === 'string' ? args.templateId.trim() : ''
+      if (!templateId) throw new Error('templateId is required')
+      const title = typeof args.title === 'string' && args.title.trim() ? args.title.trim() : undefined
+      const pageCount =
+        typeof args.pageCount === 'number' && Number.isFinite(args.pageCount)
+          ? Math.floor(args.pageCount)
+          : undefined
+      return bridge.createSession({ templateId, title, pageCount })
     }
     if (name === 'list_plugins') {
       const plugins = await listPlugins(path.join(app.getPath('userData'), 'plugins'))

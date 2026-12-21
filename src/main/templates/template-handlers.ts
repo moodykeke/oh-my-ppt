@@ -11,7 +11,16 @@ import {
   updateTemplateMetadata
 } from './template-service'
 
-export function registerTemplateHandlers(ctx: IpcContext): void {
+export interface TemplateBridge {
+  createFromSession: (sessionId: string) => Promise<{ success: true; id: string }>
+  createSession: (args: {
+    templateId: string
+    title?: string
+    pageCount?: number
+  }) => Promise<{ success: true; sessionId: string }>
+}
+
+export function registerTemplateHandlers(ctx: IpcContext): TemplateBridge {
   ipcMain.handle('templates:list', async () => listTemplates())
 
   ipcMain.handle('templates:get', async (_event, templateId: string) => getTemplate(templateId))
@@ -39,4 +48,14 @@ export function registerTemplateHandlers(ctx: IpcContext): void {
   )
 
   ipcMain.handle('templates:delete', async (_event, templateId: string) => deleteTemplate(templateId))
+
+  return {
+    createFromSession: (sessionId) => createTemplateFromSession(ctx, { sessionId }),
+    createSession: (args) =>
+      createSessionFromTemplate(ctx, {
+        templateId: args.templateId,
+        title: args.title,
+        pageCount: args.pageCount
+      })
+  }
 }
