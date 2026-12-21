@@ -10,6 +10,12 @@ import { app } from 'electron'
 import type { PPTDatabase } from '../db/database'
 import type { GenerationBridge } from '../generation/handlers'
 import { executeDeckGeneration, resolveDeckContext } from '../generation/deck-flow'
+import {
+  executeAddPageGeneration,
+  resolveAddPageContext,
+  type AddPageContext
+} from '../generation/add-page-flow'
+import { finalizeGenerationFailure } from '../generation/finalization'
 import { listPlugins } from '../plugins/host'
 
 const PROTOCOL_VERSION = '2025-03-26'
@@ -112,6 +118,25 @@ const TOOLS: ToolDefinition[] = [
       type: 'object',
       properties: { jobId: { type: 'string', description: 'Run id returned by generate_deck.' } },
       required: ['jobId'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'add_page',
+    description:
+      'Append one page to an existing session. Returns a run id; poll get_job for progress.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sessionId: { type: 'string', description: 'Existing session id from list_sessions.' },
+        userMessage: { type: 'string', description: 'What the new page should contain.' },
+        insertAfterPageNumber: {
+          type: 'number',
+          description: 'Insert after this page number; 0 appends at the end.'
+        },
+        modelConfigId: { type: 'string', description: 'Optional model config id.' }
+      },
+      required: ['sessionId', 'userMessage'],
       additionalProperties: false
     }
   },
@@ -298,6 +323,98 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
         abortReason: job.abort_reason,
         createdAt: job.created_at,
         activatedAt: job.activated_at
+      }
+    }
+    if (name === 'add_page') {
+      const generation = options.generation
+      if (!generation) throw new Error('generation bridge is unavailable')
+      const sessionId = typeof args.sessionId === 'string' ? args.sessionId.trim() : ''
+      const userMessage = typeof args.userMessage === 'string' ? args.userMessage.trim() : ''
+      const insertAfter = Number(args.insertAfterPageNumber) || 0
+      const modelConfigId =
+        typeof args.modelConfigId === 'string' && args.modelConfigId.trim()
+          ? args.modelConfigId.trim()
+          : undefined
+      if (!sessionId) throw new Error('sessionId is required')
+      if (!userMessage) throw new Error('userMessage is required')
+
+      const reservation = await generation.jobManager.reserve('mcp:add_page', sessionId, randomUUID())
+      if (reservation.alreadyRunning) {
+        throw new Error(`generation already running on this session: ${reservation.runId ?? ''}`)
+      }
+      const lease = reservation.reservation
+      let pageContext: AddPageContext | null = null
+      let handedToBackground = false
+      try {
+        pageContext = await resolveAddPageContext(
+          generation.ctx,
+          sessionId,
+          userMessage,
+          insertAfter,
+          modelConfigId,
+          undefined,
+          { runId: lease.jobId, abortSignal: lease.signal }
+        )
+        generation.jobManager.assertNotCancelled(lease)
+        if (!pageContext) throw new Error('add page context missing')
+
+        await generation.ctx.db.addMessage(pageContext.sessionId, {
+          role: 'user',
+          content: userMessage,
+          type: 'text',
+          chat_scope: 'main',
+          run_model: pageContext.runModel
+        })
+
+        const targetPage = pageContext.targetPageId
+          ? (
+              await generation.ctx.db.listSessionPages(pageContext.sessionId)
+            ).find(
+              (page) =>
+                page.id === pageContext?.targetPageId ||
+                page.file_slug === pageContext?.targetPageId
+            )
+          : undefined
+        if (targetPage) {
+          await generation.ctx.db.upsertSessionPage({
+            id: targetPage.id,
+            sessionId: targetPage.session_id,
+            legacyPageId: targetPage.legacy_page_id,
+            fileSlug: targetPage.file_slug,
+            pageNumber: targetPage.page_number,
+            title: targetPage.title,
+            htmlPath: targetPage.html_path,
+            status: 'pending',
+            error: null
+          })
+        }
+
+        const result = await generation.jobManager.enqueue({
+          reservation: lease,
+          kind: 'add-page',
+          context: pageContext,
+          totalPages: 1,
+          activityKind: 'addPage',
+          targetPageId: targetPage?.id || pageContext.targetPageId,
+          targetPageNumber: targetPage?.page_number,
+          execute: (context) => executeAddPageGeneration(generation.ctx, context)
+        })
+        handedToBackground = true
+        return {
+          runId: result.runId,
+          queued: result.queued,
+          insertAfterPageNumber: insertAfter
+        }
+      } catch (error) {
+        if (pageContext && !handedToBackground) {
+          await finalizeGenerationFailure(generation.ctx, pageContext, error)
+        }
+        throw error
+      } finally {
+        if (!handedToBackground) generation.jobManager.release(lease)
+        if (pageContext && !handedToBackground) {
+          generation.ctx.agentManager.removeSession(pageContext.sessionId)
+        }
       }
     }
     if (name === 'list_plugins') {

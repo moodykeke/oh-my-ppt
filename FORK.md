@@ -52,7 +52,7 @@ node scripts/build-portable.mjs
 | --- | --- | --- | --- |
 | 授权激活 | 无 | 有（Ed25519 本机码） | 源码 `license:` / `ed25519` / `MachineGuid` 检索 0 命中 |
 | 账号体系 | 无 | 有 | 源码 `account:` 通道 0 命中 |
-| MCP 服务（外部 Agent 调用） | 7 工具（含 `generate_deck`，见 PORTING.md） | 有，含生成与授权门禁 | `src/main/mcp/server.ts` |
+| MCP 服务（外部 Agent 调用） | 8 工具（含 `generate_deck` / `add_page`，见 PORTING.md） | 有，含生成与授权门禁 | `src/main/mcp/server.ts` |
 | 样式包 | 85 套 | 166 套 | `resources/styles` |
 | 版式库 | 32 个内置 master | 173 个资源包 | `src/shared/layout-master.ts` / 商店包 `resources/layouts` |
 | 桌面自动化插件 | 无 | 3 个 | 商店包 `resources/assistant-plugins` |

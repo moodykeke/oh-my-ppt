@@ -9,6 +9,15 @@ files:
   # Linux currently has no bundled ffmpeg binary in resources/ffmpeg; MP4 export needs a Linux
   # ffmpeg asset before Linux video export can be enabled in packaged apps.
   - '!resources/ffmpeg/**'
+  # Windows x64 产物不携带其它平台的原生二进制与 slide-pack。
+  - '!node_modules/@libsql/darwin-*/**'
+  - '!node_modules/@libsql/linux-*/**'
+  - '!node_modules/@node-rs/jieba-darwin-*/**'
+  - '!node_modules/@node-rs/jieba-linux-*/**'
+  - '!node_modules/@node-rs/jieba-win32-arm64-*/**'
+  - '!node_modules/@img/sharp-darwin-*/**'
+  - '!node_modules/@img/sharp-linux-*/**'
+  - '!resources/slide-pack-darwin-*/**'
   - '!**/.vscode/*'
   - '!**/.idea/**'
   - '!**/.git/**'

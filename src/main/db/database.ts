@@ -3822,6 +3822,35 @@ export class PPTDatabase {
     return result?.count ?? 0
   }
 
+  private isStyleRowUpToDate(
+    existing: StyleRow,
+    item: {
+      name: { zh: string; en: string }
+      description: string
+      category: string
+      aliases: string[]
+      styleCase: string
+      version: string | number
+      imageGeneration?: { prompt?: string }
+    },
+    skillMarkdown: string,
+    packageDir: string
+  ): boolean {
+    return (
+      existing.styleName === item.name.zh &&
+      existing.styleNameZh === item.name.zh &&
+      existing.styleNameEn === item.name.en &&
+      existing.description === item.description &&
+      existing.category === item.category &&
+      existing.aliases === JSON.stringify(item.aliases) &&
+      existing.styleSkill === skillMarkdown &&
+      existing.version === normalizeStyleVersion(item.version) &&
+      existing.styleCase === item.styleCase &&
+      existing.imageGenerationPrompt === (item.imageGeneration?.prompt || '') &&
+      existing.packageDir === packageDir
+    )
+  }
+
   async syncInstalledStylesToDatabase(installedRootPath: string): Promise<void> {
     const systemPath = path.join(installedRootPath, 'system')
     const userPath = path.join(installedRootPath, 'user')
@@ -3861,6 +3890,9 @@ export class PPTDatabase {
 
           if (scope === 'system') {
             if (existing.source === 'builtin') {
+              if (this.isStyleRowUpToDate(existing, item, stylePackage.skillMarkdown, packageDir)) {
+                continue
+              }
               await this.updateStyleRow(existing.id, {
                 styleName: item.name.zh,
                 styleNameZh: item.name.zh,
@@ -3882,6 +3914,12 @@ export class PPTDatabase {
             ) {
               await this.updateStyleRow(existing.id, { version: item.version })
             }
+            continue
+          }
+          if (
+            this.isStyleRowUpToDate(existing, item, stylePackage.skillMarkdown, packageDir) &&
+            existing.source === source
+          ) {
             continue
           }
           await this.updateStyleRow(existing.id, {
