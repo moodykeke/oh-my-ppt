@@ -1,0 +1,19 @@
+{
+  "style": "xuanwu-basalt",
+  "name": {
+    "zh": "玄武岩",
+    "en": "Basalt Grid"
+  },
+  "description": "炭黑与琥珀构成的硬朗数据叙事风",
+  "category": "深色 · 数据",
+  "aliases": [
+    "炭黑",
+    "数据",
+    "科技",
+    "硬朗",
+    "暗色"
+  ],
+  "styleCase": "技术评审、数据年报、系统架构说明、产品复盘",
+  "version": "1.0.0",
+  "source": "builtin"
+}

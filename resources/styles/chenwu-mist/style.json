@@ -1,0 +1,19 @@
+{
+  "style": "chenwu-mist",
+  "name": {
+    "zh": "晨雾橘",
+    "en": "Morning Mist"
+  },
+  "description": "雾白与陶土橘构成的柔软叙事风",
+  "category": "明亮 · 柔和",
+  "aliases": [
+    "雾白",
+    "陶土",
+    "温暖",
+    "教育",
+    "柔和"
+  ],
+  "styleCase": "课程分享、品牌故事、用户研究、公益提案",
+  "version": "1.0.0",
+  "source": "builtin"
+}
