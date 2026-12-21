@@ -9,7 +9,7 @@ import { registerSessionImportHandlers } from '../session/import-handlers'
 import { registerSessionSaveAsNewHandler } from '../session/save-as-new'
 import { registerAssetHandlers, registerLocalAssetProtocol } from '../io/assets-handlers'
 import { registerThumbnailHandlers } from '../io/thumbnails/handlers'
-import { registerGenerationHandlers } from '../generation/handlers'
+import { registerGenerationHandlers, type GenerationBridge } from '../generation/handlers'
 import { createGenerationContext } from '../generation/context'
 import { registerExportHandlers } from '../io/export-handlers'
 import { registerStyleHandlers } from '../styles/handlers'
@@ -49,7 +49,7 @@ export function setupIPC(
   mainWindow: BrowserWindow,
   db: PPTDatabase,
   agentManager: AgentManager
-): void {
+): GenerationBridge {
   const runtimeEvents = new TypedEventBus({
     onListenerError: (error, event) => {
       console.warn('[runtime:event] listener failed', {
@@ -162,7 +162,7 @@ export function setupIPC(
   const pageEditJobs = registerPageEditJobHandlers(context, jobCoordinator)
   const deckEditJobs = registerDeckEditJobHandlers(context, jobCoordinator)
   const styleSwitchJobs = registerStyleSwitchJobHandlers(context, jobCoordinator)
-  registerGenerationHandlers(
+  const generationBridge = registerGenerationHandlers(
     generationContext,
     jobCoordinator,
     styleSwitchJobs,
@@ -191,4 +191,5 @@ export function setupIPC(
   registerImageGenerationHistoryHandlers(context)
   registerHtmlEditorHandlers(context)
   registerHtmlEditorAiHandlers(context)
+  return generationBridge
 }

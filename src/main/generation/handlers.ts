@@ -9,7 +9,7 @@ import {
   resolveTemplateDeckContext
 } from './template-deck-flow'
 import { executeRetryFailedPages, resolveRetryContext } from './retry-flow'
-import type { DeckContext, RetryContext } from './types'
+import type { DeckContext, EmitAssistantFn, RetryContext } from './types'
 import {
   resolveAddPageContext,
   executeAddPageGeneration,
@@ -28,13 +28,19 @@ import type { DeckEditJobService } from '../edit-jobs/deck-edit-job-service'
 import type { PageEditJobService } from '../edit-jobs/page-edit-job-service'
 import type { StyleSwitchJobService } from '../edit-jobs/style-switch-job-service'
 
+export interface GenerationBridge {
+  ctx: GenerationContext
+  jobManager: GenerateJobManager
+  emitAssistant: EmitAssistantFn
+}
+
 export function registerGenerationHandlers(
   ctx: GenerationContext,
   coordinator: JobCoordinator,
   styleSwitchJobs: StyleSwitchJobService,
   pageEditJobs?: PageEditJobService,
   deckEditJobs?: DeckEditJobService
-): void {
+): GenerationBridge {
   const {
     db,
     agentManager,
@@ -630,4 +636,6 @@ export function registerGenerationHandlers(
     }
     return { success: true }
   })
+
+  return { ctx, jobManager, emitAssistant }
 }

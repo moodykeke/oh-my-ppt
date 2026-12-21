@@ -1,11 +1,13 @@
-// [INPUT]: 依赖 node:http 与 node:crypto 提供本地端点和每次启动生成的访问令牌；依赖 PPTDatabase 读取样式、会话与页面。
+// [INPUT]: 依赖 node:http 与 node:crypto 提供本地端点和每次启动生成的访问令牌；依赖 PPTDatabase 读取样式、会话与任务；依赖 GenerationBridge 启动生成流水线。
 // [OUTPUT]: 导出 startMcpServer，返回端口、令牌与关闭函数。
-// [POS]: main 进程内的 MCP 端点，供外部 Agent 只读访问已安装样式与本地会话；不参与渲染、生成与导出。
+// [POS]: main 进程内的 MCP 端点，供外部 Agent 只读访问样式与会话，并在已有会话上启动整套生成。
 // [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import http from 'node:http'
 import type { PPTDatabase } from '../db/database'
+import type { GenerationBridge } from '../generation/handlers'
+import { executeDeckGeneration, resolveDeckContext } from '../generation/deck-flow'
 
 const PROTOCOL_VERSION = '2025-03-26'
 const SERVER_NAME = 'oh-my-ppt'
@@ -35,6 +37,7 @@ export interface McpServerOptions {
   db: PPTDatabase
   version: string
   logger?: Logger
+  generation?: GenerationBridge
 }
 
 export interface McpServerHandle {
@@ -78,6 +81,34 @@ const TOOLS: ToolDefinition[] = [
       type: 'object',
       properties: { sessionId: { type: 'string', description: 'Session id from list_sessions.' } },
       required: ['sessionId'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'generate_deck',
+    description:
+      'Start a full deck generation on an existing session. Returns a run id; poll get_job for progress.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sessionId: { type: 'string', description: 'Existing session id from list_sessions.' },
+        userMessage: { type: 'string', description: 'Topic or outline request for the deck.' },
+        modelConfigId: {
+          type: 'string',
+          description: 'Optional model config id; defaults to the active model.'
+        }
+      },
+      required: ['sessionId', 'userMessage'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'get_job',
+    description: 'Return the status of one generation job by run id.',
+    inputSchema: {
+      type: 'object',
+      properties: { jobId: { type: 'string', description: 'Run id returned by generate_deck.' } },
+      required: ['jobId'],
       additionalProperties: false
     }
   }
@@ -199,6 +230,66 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
           status: page.status,
           title: page.title
         }))
+      }
+    }
+    if (name === 'generate_deck') {
+      const generation = options.generation
+      if (!generation) throw new Error('generation bridge is unavailable')
+      const sessionId = typeof args.sessionId === 'string' ? args.sessionId.trim() : ''
+      const userMessage = typeof args.userMessage === 'string' ? args.userMessage.trim() : ''
+      const modelConfigId =
+        typeof args.modelConfigId === 'string' && args.modelConfigId.trim()
+          ? args.modelConfigId.trim()
+          : undefined
+      if (!sessionId) throw new Error('sessionId is required')
+      if (!userMessage) throw new Error('userMessage is required')
+
+      const reservation = await generation.jobManager.reserve(
+        'mcp:generate_deck',
+        sessionId,
+        randomUUID()
+      )
+      if (reservation.alreadyRunning) {
+        throw new Error(`generation already running on this session: ${reservation.runId ?? ''}`)
+      }
+      const lease = reservation.reservation
+      let handedToBackground = false
+      try {
+        const context = await resolveDeckContext(
+          generation.ctx,
+          {} as never,
+          { sessionId, userMessage, modelConfigId, type: 'deck' },
+          { runId: lease.jobId, abortSignal: lease.signal }
+        )
+        generation.jobManager.assertNotCancelled(lease)
+        const result = await generation.jobManager.enqueue({
+          reservation: lease,
+          kind: 'standard',
+          context,
+          totalPages: context.totalPages,
+          execute: (deckContext) =>
+            executeDeckGeneration(generation.ctx, generation.emitAssistant, deckContext)
+        })
+        handedToBackground = true
+        return { runId: result.runId, queued: result.queued, totalPages: context.totalPages }
+      } finally {
+        if (!handedToBackground) generation.jobManager.release(lease)
+      }
+    }
+    if (name === 'get_job') {
+      const jobId = typeof args.jobId === 'string' ? args.jobId.trim() : ''
+      if (!jobId) throw new Error('jobId is required')
+      const job = await db.getSessionJob(jobId)
+      if (!job) throw new Error(`job not found: ${jobId}`)
+      return {
+        id: job.id,
+        sessionId: job.session_id,
+        kind: job.kind,
+        status: job.status,
+        totalPages: job.total_pages,
+        abortReason: job.abort_reason,
+        createdAt: job.created_at,
+        activatedAt: job.activated_at
       }
     }
     throw new Error(`unknown tool: ${name}`)

@@ -128,11 +128,16 @@ export class MainApplication {
     }
 
     registerLocalAssetProtocol()
-    setupIPC(window, this.db, this.agentManager)
+    const generationBridge = setupIPC(window, this.db, this.agentManager)
     registerWindowControlHandlers()
     scheduleUpdateNotification(window)
 
-    void startMcpServer({ db: this.db, version: app.getVersion(), logger: log })
+    void startMcpServer({
+      db: this.db,
+      version: app.getVersion(),
+      logger: log,
+      generation: generationBridge
+    })
       .then((handle) => {
         this.mcpServer = handle
       })
