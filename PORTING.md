@@ -57,7 +57,7 @@
 | --- | --- | --- | --- |
 | 首屏（logger → styles） | 3937 ms | 522–1409 ms | 样式同步按内容比对跳过未变更行 |
 | 首屏（logger → 托盘） | 4014 ms | 599–1662 ms | 同上 |
-| 产物目录 | 363 MB（商店安装目录） | 326 MB | `files` 排除其它平台原生二进制与 slide-pack，约 31 MB 未进入产物 |
+| 产物目录 | 664 MB（商店安装目录） | 637 MB | `files` 排除其它平台原生二进制与 slide-pack，约 27 MB 未进入产物 |
 
 测量方式：`node scripts/measure-startup.mjs`，连续三次取区间。
 

@@ -28,7 +28,7 @@ node scripts/build-portable.mjs
 | 首屏优化 | 样式同步跳过未变更行；首屏最多等待样式 800ms |
 | 体积裁剪 | 排除非 win32 原生二进制与 slide-pack |
 
-实测：首屏 `logger → styles` 从 **3937 ms** 降到 **711–859 ms**；产物目录 **326 MB**（商店安装目录 363 MB）。
+实测：首屏 `logger → styles` 从 **3937 ms** 降到 **711–859 ms**；产物目录 **637 MB**（商店安装目录 664 MB）。
 
 ### 版式库
 
