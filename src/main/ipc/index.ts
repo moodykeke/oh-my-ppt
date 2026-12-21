@@ -42,6 +42,7 @@ import { registerDeckEditJobHandlers } from '../edit-jobs/deck-edit-job-service'
 import { registerPageEditJobHandlers } from '../edit-jobs/page-edit-job-service'
 import { registerStyleSwitchJobHandlers } from '../edit-jobs/style-switch-job-service'
 import { registerMasterHandlers } from '../session/master-handlers'
+import { registerPluginHandlers } from '../plugins/handlers'
 
 export { registerLocalAssetProtocol }
 
@@ -191,5 +192,6 @@ export function setupIPC(
   registerImageGenerationHistoryHandlers(context)
   registerHtmlEditorHandlers(context)
   registerHtmlEditorAiHandlers(context)
+  registerPluginHandlers()
   return generationBridge
 }

@@ -5,9 +5,12 @@
 
 import { randomBytes, randomUUID } from 'node:crypto'
 import http from 'node:http'
+import path from 'node:path'
+import { app } from 'electron'
 import type { PPTDatabase } from '../db/database'
 import type { GenerationBridge } from '../generation/handlers'
 import { executeDeckGeneration, resolveDeckContext } from '../generation/deck-flow'
+import { listPlugins } from '../plugins/host'
 
 const PROTOCOL_VERSION = '2025-03-26'
 const SERVER_NAME = 'oh-my-ppt'
@@ -111,6 +114,11 @@ const TOOLS: ToolDefinition[] = [
       required: ['jobId'],
       additionalProperties: false
     }
+  },
+  {
+    name: 'list_plugins',
+    description: 'List local plugins declared under userData/plugins with their enabled state.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false }
   }
 ]
 
@@ -291,6 +299,10 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
         createdAt: job.created_at,
         activatedAt: job.activated_at
       }
+    }
+    if (name === 'list_plugins') {
+      const plugins = await listPlugins(path.join(app.getPath('userData'), 'plugins'))
+      return { plugins: plugins.map(({ dir, ...rest }) => rest) }
     }
     throw new Error(`unknown tool: ${name}`)
   }

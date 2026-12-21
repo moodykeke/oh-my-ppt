@@ -1,0 +1,19 @@
+{
+  "style": "jiqing-celadon",
+  "name": {
+    "zh": "霁青留白",
+    "en": "Celadon Calm"
+  },
+  "description": "青瓷灰绿与纸白构成的克制东方留白风",
+  "category": "东方 · 克制",
+  "aliases": [
+    "青瓷",
+    "留白",
+    "东方",
+    "禅意",
+    "淡雅"
+  ],
+  "styleCase": "品牌理念发布、文化叙事、产品哲学、年度总结",
+  "version": "1.0.0",
+  "source": "builtin"
+}
