@@ -291,7 +291,153 @@ const writeMacAppZip = (
   }
 }
 
-export function registerExportHandlers(ctx: IpcContext): void {
+export interface ExportBridge {
+  exportPptx: (args: {
+    sessionId: string
+    outputPath: string
+    pageId?: string
+    imageOnly?: boolean
+  }) => Promise<{ path: string; pageCount: number; warnings: string[] }>
+}
+
+interface PptxCoreArgs {
+  sessionId: string
+  sessionTitle: string
+  pages: Array<{ id: string; pageId: string; pageNumber: number; title: string; htmlPath: string }>
+  projectDir: string
+  outputPath: string
+  imageOnly: boolean
+  fontEmbedMode: 'never' | 'auto' | 'always'
+  slideSize: ReturnType<typeof requireSessionSlideSize>
+  waitForPrintReadySignal: IpcContext['waitForPrintReadySignal']
+  pageReadyTimeoutMs: number
+  captureSettleMs: number
+  db: IpcContext['db']
+}
+
+/** PPTX 导出核心：不弹对话框、不打开资源管理器，供 MCP 调用。 */
+async function buildPptxToPath(
+  args: PptxCoreArgs
+): Promise<{ path: string; pageCount: number; warnings: string[] }> {
+  const {
+    sessionId,
+    sessionTitle,
+    pages,
+    projectDir,
+    outputPath,
+    imageOnly,
+    fontEmbedMode,
+    slideSize,
+    waitForPrintReadySignal,
+    pageReadyTimeoutMs,
+    captureSettleMs,
+    db
+  } = args
+  const pptxLayout = resolvePptxExportLayout(slideSize)
+  const warnings: string[] = []
+
+  const slides: HtmlToPptxSlide[] = []
+  for (let start = 0; start < pages.length; start += EXPORT_PAGE_RENDER_CONCURRENCY) {
+    const pageBatch = pages.slice(start, start + EXPORT_PAGE_RENDER_CONCURRENCY)
+    const extractedPages = await mapPageBatch(pageBatch, async (page) => {
+      log.info('[export:pptx] extract page', {
+        sessionId,
+        sessionPageId: page.id,
+        pageId: page.pageId,
+        htmlPath: page.htmlPath,
+        mode: imageOnly ? 'image' : 'editable',
+        singlePage: pages.length === 1
+      })
+      return imageOnly
+        ? captureHtmlPageToPptxImageSlide({
+            page,
+            slideSize,
+            timeoutMs: pageReadyTimeoutMs,
+            settleMs: captureSettleMs,
+            waitForPrintReadySignal
+          })
+        : extractHtmlPageToPptxSlide({
+            page,
+            slideSize,
+            timeoutMs: pageReadyTimeoutMs,
+            settleMs: captureSettleMs,
+            animationMode: 'slide-transition',
+            waitForPrintReadySignal
+          })
+    })
+    for (const extracted of extractedPages) {
+      slides.push(extracted.slide)
+      if (extracted.warning) warnings.push(extracted.warning)
+    }
+  }
+
+  if (!imageOnly) {
+    const pagesWithoutText = slides.filter((slide) => slide.texts.length === 0).length
+    if (pagesWithoutText > 0) {
+      warnings.push(`${pages.length} 页中有 ${pagesWithoutText} 页未提取到可编辑文本。`)
+    }
+  }
+
+  let embeddedFonts: HtmlToPptxEmbeddedFont[] = []
+  if (!imageOnly) {
+    try {
+      embeddedFonts = await collectEmbeddedFonts(projectDir, slides, {
+        mode: fontEmbedMode,
+        maxTotalBytes: 20 * 1024 * 1024,
+        pageHtmlPaths: pages.map((page) => page.htmlPath)
+      })
+    } catch (error) {
+      log.warn('[export:pptx] font embedding collection failed, fallback to system fonts', {
+        sessionId,
+        message: error instanceof Error ? error.message : String(error)
+      })
+      warnings.push('字体嵌入失败，已自动改用 PowerPoint 本机字体导出。')
+    }
+  }
+
+  const size = { widthIn: pptxLayout.slideWidthIn, heightIn: pptxLayout.slideHeightIn }
+  try {
+    await writeHtmlToPptx(outputPath, {
+      title: sessionTitle,
+      author: 'OhMyPPT',
+      slides,
+      slideSize: size,
+      embeddedFonts: embeddedFonts.length > 0 ? embeddedFonts : undefined
+    })
+  } catch (error) {
+    if (embeddedFonts.length === 0) throw error
+    log.warn('[export:pptx] write with embedded fonts failed, retry without fonts', {
+      sessionId,
+      message: error instanceof Error ? error.message : String(error)
+    })
+    warnings.push('字体嵌入写入失败，已自动降级为 PowerPoint 本机字体导出。')
+    embeddedFonts = []
+    await writeHtmlToPptx(outputPath, {
+      title: sessionTitle,
+      author: 'OhMyPPT',
+      slides,
+      slideSize: size
+    })
+  }
+
+  const project = await db.getProject(sessionId)
+  if (project?.id) {
+    await db.updateProjectStatus(project.id, 'exported')
+  }
+  log.info('[export:pptx] completed', {
+    sessionId,
+    pageCount: slides.length,
+    filePath: outputPath,
+    warningCount: warnings.length,
+    imageOnly,
+    fontEmbedMode,
+    embeddedFontCount: embeddedFonts.length
+  })
+
+  return { path: outputPath, pageCount: slides.length, warnings }
+}
+
+export function registerExportHandlers(ctx: IpcContext): ExportBridge {
   const {
     mainWindow,
     db,
@@ -1278,4 +1424,38 @@ export function registerExportHandlers(ctx: IpcContext): void {
       throw error
     }
   })
+
+  const exportPptx: ExportBridge['exportPptx'] = async ({
+    sessionId,
+    outputPath,
+    pageId,
+    imageOnly
+  }) => {
+    const { session, pages: allPages, projectDir } = await resolveSessionPageFiles(sessionId)
+    const slideSize = requireSessionSlideSize(session)
+    assertPptxExportSupported(slideSize)
+    const pages = pageId ? allPages.filter((page) => page.id === pageId) : allPages
+    if (pageId && pages.length === 0) throw new Error(`页面不存在：${pageId}`)
+    const sessionTitle =
+      typeof session.title === 'string' && session.title.trim().length > 0
+        ? session.title.trim()
+        : `ohmyppt-${sessionId}`
+
+    return buildPptxToPath({
+      sessionId,
+      sessionTitle,
+      pages,
+      projectDir,
+      outputPath,
+      imageOnly: imageOnly === true,
+      fontEmbedMode: imageOnly === true ? 'never' : 'auto',
+      slideSize,
+      waitForPrintReadySignal,
+      pageReadyTimeoutMs: ctx.EXPORT_PAGE_READY_TIMEOUT_MS,
+      captureSettleMs: ctx.EXPORT_CAPTURE_SETTLE_MS,
+      db
+    })
+  }
+
+  return { exportPptx }
 }

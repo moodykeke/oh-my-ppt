@@ -9,6 +9,7 @@ import path from 'node:path'
 import { app } from 'electron'
 import type { PPTDatabase } from '../db/database'
 import type { GenerationBridge } from '../generation/handlers'
+import type { ExportBridge } from '../io/export-handlers'
 import { executeDeckGeneration, resolveDeckContext } from '../generation/deck-flow'
 import {
   executeAddPageGeneration,
@@ -47,6 +48,7 @@ export interface McpServerOptions {
   version: string
   logger?: Logger
   generation?: GenerationBridge
+  exports?: ExportBridge
 }
 
 export interface McpServerHandle {
@@ -137,6 +139,28 @@ const TOOLS: ToolDefinition[] = [
         modelConfigId: { type: 'string', description: 'Optional model config id.' }
       },
       required: ['sessionId', 'userMessage'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'export_deck',
+    description:
+      'Export a session to a PPTX file at an absolute path. Returns page count and warnings.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sessionId: { type: 'string', description: 'Existing session id from list_sessions.' },
+        outputPath: {
+          type: 'string',
+          description: 'Absolute path of the .pptx file to write.'
+        },
+        pageId: { type: 'string', description: 'Optional single page id to export.' },
+        imageOnly: {
+          type: 'boolean',
+          description: 'Render each page as an image slide instead of editable shapes.'
+        }
+      },
+      required: ['sessionId', 'outputPath'],
       additionalProperties: false
     }
   },
@@ -416,6 +440,22 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
           generation.ctx.agentManager.removeSession(pageContext.sessionId)
         }
       }
+    }
+    if (name === 'export_deck') {
+      const exporter = options.exports
+      if (!exporter) throw new Error('export bridge is unavailable')
+      const sessionId = typeof args.sessionId === 'string' ? args.sessionId.trim() : ''
+      const outputPath = typeof args.outputPath === 'string' ? args.outputPath.trim() : ''
+      const pageId = typeof args.pageId === 'string' && args.pageId.trim() ? args.pageId.trim() : undefined
+      if (!sessionId) throw new Error('sessionId is required')
+      if (!outputPath) throw new Error('outputPath is required')
+      if (!path.isAbsolute(outputPath)) throw new Error('outputPath must be absolute')
+      return exporter.exportPptx({
+        sessionId,
+        outputPath,
+        pageId,
+        imageOnly: args.imageOnly === true
+      })
     }
     if (name === 'list_plugins') {
       const plugins = await listPlugins(path.join(app.getPath('userData'), 'plugins'))

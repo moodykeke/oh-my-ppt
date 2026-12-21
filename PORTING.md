@@ -15,7 +15,7 @@
 
 | 能力 | 商业版 | 本分叉现状 | 自研路径 | 估价 |
 | --- | --- | --- | --- | --- |
-| MCP 服务 | 独立进程，工具含生成、编辑、导出、账号 | 8 工具：只读 4 + `generate_deck` / `add_page` / `get_job` / `list_plugins` | 见下节 | edit/export 剩余 2–3 天 |
+| MCP 服务 | 独立进程，工具含生成、编辑、导出、账号 | 9 工具：只读 4 + `generate_deck` / `add_page` / `export_deck` / `get_job` / `list_plugins` | 见下节 | edit 剩余 2 天 |
 | 演示同步 | `presenter-sync.js` + 远程控制 | 已实现局域网遥控（PIN 鉴权） | 已落地 | 完成 |
 | 桌面自动化插件 | 3 个脚本（Win/macOS） | 已实现插件宿主（清单 + 确认执行） | 按需写脚本 | 完成 |
 | 新手教程 | 预置教程会话 | 无 | 原创示例项目 + 引导 | 1–2 天 |
@@ -38,9 +38,9 @@
 | `generate_deck` | 在已有会话上启动整套生成，返回 run id | 已实现 |
 | `get_job` | 按 run id 查询生成状态 | 已实现 |
 | `add_page` | 在已有会话追加一页 | 已实现 |
+| `export_deck` | 导出 PPTX 到指定绝对路径 | 已实现，15 页实测 70 秒 / 1.27 MB |
 | `list_plugins` | 列出 userData/plugins 下的插件与启用状态 | 已实现 |
 | `edit_deck` | 修改页面 | 待实现 |
-| `export_deck` | 导出 PPTX/PDF/图片 | 待实现 |
 
 协议：JSON-RPC 2.0 over HTTP（`POST /mcp`），无 SSE 依赖，支持 `initialize`、`tools/list`、`tools/call`、`ping`。
 

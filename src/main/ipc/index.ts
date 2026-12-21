@@ -10,8 +10,9 @@ import { registerSessionSaveAsNewHandler } from '../session/save-as-new'
 import { registerAssetHandlers, registerLocalAssetProtocol } from '../io/assets-handlers'
 import { registerThumbnailHandlers } from '../io/thumbnails/handlers'
 import { registerGenerationHandlers, type GenerationBridge } from '../generation/handlers'
+import { registerExportHandlers, type ExportBridge } from '../io/export-handlers'
 import { createGenerationContext } from '../generation/context'
-import { registerExportHandlers } from '../io/export-handlers'
+
 import { registerStyleHandlers } from '../styles/handlers'
 import { registerStylePreviewHandlers } from '../styles/preview/handlers'
 import { registerFontHandlers } from '../presentation/fonts/handlers'
@@ -50,7 +51,7 @@ export function setupIPC(
   mainWindow: BrowserWindow,
   db: PPTDatabase,
   agentManager: AgentManager
-): GenerationBridge {
+): { generation: GenerationBridge; exports: ExportBridge } {
   const runtimeEvents = new TypedEventBus({
     onListenerError: (error, event) => {
       console.warn('[runtime:event] listener failed', {
@@ -170,7 +171,7 @@ export function setupIPC(
     pageEditJobs,
     deckEditJobs
   )
-  registerExportHandlers(context)
+  const exportBridge = registerExportHandlers(context)
   registerStyleHandlers(context)
   registerStylePreviewHandlers(context)
   registerFontHandlers()
@@ -193,5 +194,5 @@ export function setupIPC(
   registerHtmlEditorHandlers(context)
   registerHtmlEditorAiHandlers(context)
   registerPluginHandlers()
-  return generationBridge
+  return { generation: generationBridge, exports: exportBridge }
 }

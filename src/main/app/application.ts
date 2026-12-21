@@ -84,7 +84,11 @@ export class MainApplication {
         throw error
       })
     setStylesRuntime({ installedStylesPath, ready: stylesReadyPromise })
-    await stylesReadyPromise
+    // 首屏最多等 800ms：样式同步慢时先开窗，列表随后由 styles:list 刷新。
+    await Promise.race([
+      stylesReadyPromise.catch(() => null),
+      new Promise((resolve) => setTimeout(resolve, 800))
+    ])
 
     const installedSkillsPath = resolveInstalledSkillsPath()
     const skillsReadyPromise = initializeSkills({
@@ -128,7 +132,7 @@ export class MainApplication {
     }
 
     registerLocalAssetProtocol()
-    const generationBridge = setupIPC(window, this.db, this.agentManager)
+    const { generation, exports } = setupIPC(window, this.db, this.agentManager)
     registerWindowControlHandlers()
     scheduleUpdateNotification(window)
 
@@ -136,7 +140,8 @@ export class MainApplication {
       db: this.db,
       version: app.getVersion(),
       logger: log,
-      generation: generationBridge
+      generation,
+      exports
     })
       .then((handle) => {
         this.mcpServer = handle
