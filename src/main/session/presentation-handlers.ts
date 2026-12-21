@@ -3,9 +3,11 @@ import fs from 'fs'
 import http from 'http'
 import path from 'path'
 import type { AddressInfo } from 'net'
+import log from 'electron-log/main.js'
 import type { IpcContext } from '../ipc/context'
 import { ensureSessionRuntimeCompatible } from './runtime-assets'
 import { ensureIndexPresentBackgroundStyle } from './index-transition'
+import { createPresenterControlServer } from './presenter-control'
 
 const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -154,8 +156,28 @@ export function registerPresentationHandlers(ctx: IpcContext): void {
       }
     })
 
+    let currentIndex = Math.min(startIndex, pages.length - 1)
+    const control = await createPresenterControlServer({
+      pages: pages.map((page) => ({
+        pageId: String(page.pageId),
+        pageNumber: page.pageNumber,
+        title: page.title
+      })),
+      getCurrentIndex: () => currentIndex,
+      onNavigate: (index) => {
+        currentIndex = index
+        const pageId = pages[index]?.pageId
+        if (!pageId || win.isDestroyed()) return
+        void win.webContents
+          .executeJavaScript(`location.hash = ${JSON.stringify(encodeURIComponent(String(pageId)))}`)
+          .catch(() => {})
+      }
+    })
+    log.info('[presentation] remote control ready', { url: control.url, pin: control.pin })
+
     win.on('closed', () => {
       server.close()
+      void control.close()
     })
     win.on('ready-to-show', () => {
       win.show()
@@ -164,6 +186,7 @@ export function registerPresentationHandlers(ctx: IpcContext): void {
       await win.loadURL(url.toString())
     } catch (error) {
       server.close()
+      void control.close()
       if (!win.isDestroyed()) win.close()
       throw error
     }
