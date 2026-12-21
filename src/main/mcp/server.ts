@@ -233,9 +233,14 @@ const TOOLS: ToolDefinition[] = [
         sessionId: { type: 'string' },
         userMessage: { type: 'string' },
         pageIds: { type: 'array', items: { type: 'string' }, description: 'Page ids to edit.' },
+        pageNumbers: {
+          type: 'array',
+          items: { type: 'number' },
+          description: 'Convenience: page numbers to edit instead of page ids.'
+        },
         modelConfigId: { type: 'string' }
       },
-      required: ['sessionId', 'userMessage', 'pageIds'],
+      required: ['sessionId', 'userMessage'],
       additionalProperties: false
     }
   },
@@ -584,20 +589,33 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
       const sessionId = typeof args.sessionId === 'string' ? args.sessionId.trim() : ''
       const userMessage = typeof args.userMessage === 'string' ? args.userMessage.trim() : ''
       const pageIds = Array.isArray(args.pageIds) ? args.pageIds.map(String).filter(Boolean) : []
+      const pageNumbers = Array.isArray(args.pageNumbers)
+        ? args.pageNumbers.map(Number).filter((value) => Number.isFinite(value))
+        : []
       const modelConfigId =
         typeof args.modelConfigId === 'string' && args.modelConfigId.trim()
           ? args.modelConfigId.trim()
           : undefined
       if (!sessionId) throw new Error('sessionId is required')
       if (!userMessage) throw new Error('userMessage is required')
-      if (pageIds.length === 0) throw new Error('pageIds is required')
+      if (pageIds.length === 0 && pageNumbers.length === 0) {
+        throw new Error('pageIds or pageNumbers is required')
+      }
+      let resolvedPageIds = pageIds
+      if (resolvedPageIds.length === 0) {
+        const pages = await db.listSessionPages(sessionId)
+        resolvedPageIds = pages
+          .filter((page) => pageNumbers.includes(page.page_number))
+          .map((page) => page.id)
+        if (resolvedPageIds.length === 0) throw new Error('no pages matched the given pageNumbers')
+      }
       return service.start({} as never, {
         sessionId,
         userMessage,
         modelConfigId,
         type: 'page',
         chatType: 'main',
-        selectPageIds: pageIds
+        selectPageIds: resolvedPageIds
       })
     }
     if (name === 'list_plugins') {

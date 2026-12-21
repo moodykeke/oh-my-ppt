@@ -1,0 +1,18 @@
+{
+  "style": "wenlv-ink",
+  "name": {
+    "zh": "行旅",
+    "en": "Ink Journey"
+  },
+  "description": "黛青与朱砂点缀构成的文旅风",
+  "category": "文旅 · 人文",
+  "aliases": [
+    "文旅",
+    "旅行",
+    "人文",
+    "景区"
+  ],
+  "styleCase": "文旅规划、景区推介、城市名片",
+  "version": "1.0.0",
+  "source": "builtin"
+}

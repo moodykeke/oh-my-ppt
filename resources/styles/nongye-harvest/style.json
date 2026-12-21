@@ -1,0 +1,18 @@
+{
+  "style": "nongye-harvest",
+  "name": {
+    "zh": "丰年",
+    "en": "Harvest Field"
+  },
+  "description": "麦黄金与田垄绿构成的农业风",
+  "category": "农业 · 自然",
+  "aliases": [
+    "农业",
+    "丰收",
+    "乡村",
+    "田野"
+  ],
+  "styleCase": "乡村振兴、农业年报、农产品发布",
+  "version": "1.0.0",
+  "source": "builtin"
+}

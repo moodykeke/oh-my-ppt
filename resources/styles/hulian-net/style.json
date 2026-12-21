@@ -1,0 +1,18 @@
+{
+  "style": "hulian-net",
+  "name": {
+    "zh": "互联",
+    "en": "Net Stack"
+  },
+  "description": "电光紫与极简白构成的互联网产品风",
+  "category": "互联网 · 产品",
+  "aliases": [
+    "互联网",
+    "产品",
+    "增长",
+    "平台"
+  ],
+  "styleCase": "产品发布、增长复盘、平台方案",
+  "version": "1.0.0",
+  "source": "builtin"
+}

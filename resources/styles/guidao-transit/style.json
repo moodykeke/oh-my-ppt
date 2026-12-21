@@ -1,0 +1,18 @@
+{
+  "style": "guidao-transit",
+  "name": {
+    "zh": "轨道",
+    "en": "Metro Line"
+  },
+  "description": "地铁蓝与信号白构成的交通出行风",
+  "category": "交通 · 出行",
+  "aliases": [
+    "交通",
+    "出行",
+    "线路",
+    "枢纽"
+  ],
+  "styleCase": "线路规划、运营汇报、枢纽方案",
+  "version": "1.0.0",
+  "source": "builtin"
+}

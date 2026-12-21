@@ -1,0 +1,18 @@
+{
+  "style": "nengyuan-grid",
+  "name": {
+    "zh": "能源网格",
+    "en": "Power Grid"
+  },
+  "description": "深炭与电光青构成的能源工业风",
+  "category": "能源 · 工业",
+  "aliases": [
+    "能源",
+    "电力",
+    "工业",
+    "电网"
+  ],
+  "styleCase": "能源规划、电网调度、双碳汇报",
+  "version": "1.0.0",
+  "source": "builtin"
+}
