@@ -44,6 +44,13 @@ const parseLineTime = (line) => {
 }
 
 const main = async () => {
+  // 先结束已有实例：单实例锁会让新进程直接退出，抓不到启动标记。
+  try {
+    execSync('taskkill /F /IM ohmyppt.exe', { stdio: 'ignore' })
+    await new Promise((resolve) => setTimeout(resolve, 600))
+  } catch {
+    // 没有运行中的实例。
+  }
   const startedAt = Date.now()
   const child = spawn(EXE, [], { detached: false, stdio: 'ignore' })
   const marks = {}

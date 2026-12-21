@@ -18,6 +18,7 @@ export interface TemplateBridge {
     title?: string
     pageCount?: number
   }) => Promise<{ success: true; sessionId: string }>
+  deleteTemplate: (templateId: string) => Promise<{ success: true; deleted: boolean }>
 }
 
 export function registerTemplateHandlers(ctx: IpcContext): TemplateBridge {
@@ -51,6 +52,7 @@ export function registerTemplateHandlers(ctx: IpcContext): TemplateBridge {
 
   return {
     createFromSession: (sessionId) => createTemplateFromSession(ctx, { sessionId }),
+    deleteTemplate: (templateId) => deleteTemplate(templateId),
     createSession: (args) =>
       createSessionFromTemplate(ctx, {
         templateId: args.templateId,

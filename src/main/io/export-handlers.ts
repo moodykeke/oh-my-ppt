@@ -313,6 +313,7 @@ interface PptxCoreArgs {
   pageReadyTimeoutMs: number
   captureSettleMs: number
   db: IpcContext['db']
+  onProgress?: (payload: { stage: ExportProgressStage; progress: number; current: number; total: number }) => void
 }
 
 /** PPTX 导出核心：不弹对话框、不打开资源管理器，供 MCP 调用。 */
@@ -331,10 +332,13 @@ async function buildPptxToPath(
     waitForPrintReadySignal,
     pageReadyTimeoutMs,
     captureSettleMs,
-    db
+    db,
+    onProgress
   } = args
   const pptxLayout = resolvePptxExportLayout(slideSize)
   const warnings: string[] = []
+  let extractedCount = 0
+  onProgress?.({ stage: 'preparing', progress: 3, current: 0, total: pages.length })
 
   const slides: HtmlToPptxSlide[] = []
   for (let start = 0; start < pages.length; start += EXPORT_PAGE_RENDER_CONCURRENCY) {
@@ -368,6 +372,13 @@ async function buildPptxToPath(
     for (const extracted of extractedPages) {
       slides.push(extracted.slide)
       if (extracted.warning) warnings.push(extracted.warning)
+      extractedCount += 1
+      onProgress?.({
+        stage: 'rendering',
+        progress: scaleExportProgress(extractedCount, pages.length, 8, 82),
+        current: extractedCount,
+        total: pages.length
+      })
     }
   }
 
@@ -381,6 +392,7 @@ async function buildPptxToPath(
   let embeddedFonts: HtmlToPptxEmbeddedFont[] = []
   if (!imageOnly) {
     try {
+      onProgress?.({ stage: 'packaging', progress: 88, current: pages.length, total: pages.length })
       embeddedFonts = await collectEmbeddedFonts(projectDir, slides, {
         mode: fontEmbedMode,
         maxTotalBytes: 20 * 1024 * 1024,
@@ -395,6 +407,7 @@ async function buildPptxToPath(
     }
   }
 
+  onProgress?.({ stage: 'writing', progress: 94, current: pages.length, total: pages.length })
   const size = { widthIn: pptxLayout.slideWidthIn, heightIn: pptxLayout.slideHeightIn }
   try {
     await writeHtmlToPptx(outputPath, {
@@ -787,7 +800,6 @@ export function registerExportHandlers(ctx: IpcContext): ExportBridge {
     const { session, pages: allPages, projectDir } = await resolveSessionPageFiles(sessionId)
     const slideSize = requireSessionSlideSize(session)
     assertPptxExportSupported(slideSize)
-    const pptxLayout = resolvePptxExportLayout(slideSize)
     const pages = requestedPageId
       ? allPages.filter((page) => page.id === requestedPageId)
       : allPages
@@ -822,148 +834,30 @@ export function registerExportHandlers(ctx: IpcContext): ExportBridge {
     }
 
     const sendProgress = createExportProgressSender(event, sessionId, 'pptx')
-    const warnings: string[] = []
 
     try {
-      let extractedCount = 0
-      sendProgress({
-        stage: 'preparing',
-        progress: 3,
-        current: 0,
-        total: pages.length
-      })
-      const slides: HtmlToPptxSlide[] = []
-      for (let start = 0; start < pages.length; start += EXPORT_PAGE_RENDER_CONCURRENCY) {
-        const pageBatch = pages.slice(start, start + EXPORT_PAGE_RENDER_CONCURRENCY)
-        const extractedPages = await mapPageBatch(pageBatch, async (page) => {
-          const mode = imageOnly ? 'image' : 'editable'
-          log.info('[export:pptx] extract page', {
-            sessionId,
-            sessionPageId: page.id,
-            pageId: page.pageId,
-            htmlPath: page.htmlPath,
-            mode,
-            singlePage: Boolean(requestedPageId)
-          })
-          return imageOnly
-            ? captureHtmlPageToPptxImageSlide({
-                page,
-                slideSize,
-                timeoutMs: EXPORT_PAGE_READY_TIMEOUT_MS,
-                settleMs: EXPORT_CAPTURE_SETTLE_MS,
-                waitForPrintReadySignal
-              })
-            : extractHtmlPageToPptxSlide({
-                page,
-                slideSize,
-                timeoutMs: EXPORT_PAGE_READY_TIMEOUT_MS,
-                settleMs: EXPORT_CAPTURE_SETTLE_MS,
-                animationMode: 'slide-transition',
-                waitForPrintReadySignal
-              })
-        })
-        for (const extracted of extractedPages) {
-          slides.push(extracted.slide)
-          if (extracted.warning) warnings.push(extracted.warning)
-          extractedCount += 1
-          sendProgress({
-            stage: 'rendering',
-            progress: scaleExportProgress(extractedCount, pages.length, 8, 82),
-            current: extractedCount,
-            total: pages.length
-          })
-        }
-      }
-
-      if (!imageOnly) {
-        const pagesWithoutText = slides.filter((s) => s.texts.length === 0).length
-        if (pagesWithoutText > 0) {
-          warnings.push(`${pages.length} 页中有 ${pagesWithoutText} 页未提取到可编辑文本。`)
-        }
-      }
-
-      // Collect embedded fonts (editable mode only). The user-facing behavior is
-      // always "try to include fonts"; fallback is internal compatibility handling.
-      let embeddedFonts: HtmlToPptxEmbeddedFont[] = []
-      if (!imageOnly) {
-        try {
-          sendProgress({
-            stage: 'packaging',
-            progress: 88,
-            current: pages.length,
-            total: pages.length
-          })
-          embeddedFonts = await collectEmbeddedFonts(projectDir, slides, {
-            mode: fontEmbedMode,
-            maxTotalBytes: 20 * 1024 * 1024,
-            pageHtmlPaths: pages.map((page) => page.htmlPath)
-          })
-        } catch (error) {
-          log.warn('[export:pptx] font embedding collection failed, fallback to system fonts', {
-            sessionId,
-            message: error instanceof Error ? error.message : String(error)
-          })
-          warnings.push('字体嵌入失败，已自动改用 PowerPoint 本机字体导出。')
-        }
-      }
-
-      sendProgress({
-        stage: 'writing',
-        progress: 94,
-        current: pages.length,
-        total: pages.length
-      })
-      try {
-        await writeHtmlToPptx(saveResult.filePath, {
-          title: sessionTitle,
-          author: 'OhMyPPT',
-          slides,
-          slideSize: {
-            widthIn: pptxLayout.slideWidthIn,
-            heightIn: pptxLayout.slideHeightIn
-          },
-          embeddedFonts: embeddedFonts.length > 0 ? embeddedFonts : undefined
-        })
-      } catch (error) {
-        if (embeddedFonts.length === 0) throw error
-        log.warn('[export:pptx] write with embedded fonts failed, retry without fonts', {
-          sessionId,
-          message: error instanceof Error ? error.message : String(error)
-        })
-        warnings.push('字体嵌入写入失败，已自动降级为 PowerPoint 本机字体导出。')
-        embeddedFonts = []
-        await writeHtmlToPptx(saveResult.filePath, {
-          title: sessionTitle,
-          author: 'OhMyPPT',
-          slides,
-          slideSize: {
-            widthIn: pptxLayout.slideWidthIn,
-            heightIn: pptxLayout.slideHeightIn
-          }
-        })
-      }
-      const project = await db.getProject(sessionId)
-      if (project?.id) {
-        await db.updateProjectStatus(project.id, 'exported')
-      }
-
-      log.info('[export:pptx] completed', {
+      const result = await buildPptxToPath({
         sessionId,
-        pageCount: slides.length,
-        filePath: saveResult.filePath,
-        warningCount: warnings.length,
+        sessionTitle,
+        pages,
+        projectDir,
+        outputPath: saveResult.filePath,
         imageOnly,
-        sessionPageId: requestedPageId || undefined,
         fontEmbedMode,
-        embeddedFontCount: embeddedFonts.length
+        slideSize,
+        waitForPrintReadySignal,
+        pageReadyTimeoutMs: EXPORT_PAGE_READY_TIMEOUT_MS,
+        captureSettleMs: EXPORT_CAPTURE_SETTLE_MS,
+        db,
+        onProgress: (progress) => sendProgress(progress)
       })
-      shell.showItemInFolder(saveResult.filePath)
+      shell.showItemInFolder(result.path)
       return {
         success: true,
         cancelled: false,
-        path: saveResult.filePath,
-        pageCount: slides.length,
-        warnings
+        path: result.path,
+        pageCount: result.pageCount,
+        warnings: result.warnings
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)

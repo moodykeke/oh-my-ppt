@@ -201,6 +201,26 @@ const TOOLS: ToolDefinition[] = [
     }
   },
   {
+    name: 'delete_session',
+    description: 'Delete a deck session and its database records by session id.',
+    inputSchema: {
+      type: 'object',
+      properties: { sessionId: { type: 'string' } },
+      required: ['sessionId'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'delete_template',
+    description: 'Delete a local template by template id.',
+    inputSchema: {
+      type: 'object',
+      properties: { templateId: { type: 'string' } },
+      required: ['templateId'],
+      additionalProperties: false
+    }
+  },
+  {
     name: 'list_plugins',
     description: 'List local plugins declared under userData/plugins with their enabled state.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false }
@@ -525,6 +545,19 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
           ? Math.floor(args.pageCount)
           : undefined
       return bridge.createSession({ templateId, title, pageCount })
+    }
+    if (name === 'delete_session') {
+      const sessionId = typeof args.sessionId === 'string' ? args.sessionId.trim() : ''
+      if (!sessionId) throw new Error('sessionId is required')
+      await db.deleteSession(sessionId)
+      return { success: true, sessionId }
+    }
+    if (name === 'delete_template') {
+      const bridge = options.templates
+      if (!bridge) throw new Error('template bridge is unavailable')
+      const templateId = typeof args.templateId === 'string' ? args.templateId.trim() : ''
+      if (!templateId) throw new Error('templateId is required')
+      return bridge.deleteTemplate(templateId)
     }
     if (name === 'list_plugins') {
       const plugins = await listPlugins(path.join(app.getPath('userData'), 'plugins'))
