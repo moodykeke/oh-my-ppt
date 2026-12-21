@@ -1,0 +1,18 @@
+{
+  "style": "qingning-clinic",
+  "name": {
+    "zh": "青柠临床",
+    "en": "Lime Clinic"
+  },
+  "description": "薄荷白底与医疗绿构成的洁净临床风",
+  "category": "医疗 · 洁净",
+  "aliases": [
+    "医疗",
+    "洁净",
+    "临床",
+    "健康"
+  ],
+  "styleCase": "病例汇报、健康科普、医疗产品说明、临床研究",
+  "version": "1.0.0",
+  "source": "builtin"
+}

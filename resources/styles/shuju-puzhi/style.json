@@ -1,0 +1,18 @@
+{
+  "style": "shuju-puzhi",
+  "name": {
+    "zh": "数据图谱",
+    "en": "Data Atlas"
+  },
+  "description": "深蓝网格与信号橙构成的信息图叙事风",
+  "category": "信息图",
+  "aliases": [
+    "信息图",
+    "图谱",
+    "数据",
+    "可视化"
+  ],
+  "styleCase": "信息图长图、行业洞察、数据新闻、研究摘要",
+  "version": "1.0.0",
+  "source": "builtin"
+}

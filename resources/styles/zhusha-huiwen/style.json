@@ -1,0 +1,18 @@
+{
+  "style": "zhusha-huiwen",
+  "name": {
+    "zh": "朱砂回纹",
+    "en": "Cinnabar Lattice"
+  },
+  "description": "米白宣纸、朱砂红与回纹构成的东方叙事风",
+  "category": "东方 · 国风",
+  "aliases": [
+    "国风",
+    "朱砂",
+    "东方",
+    "回纹"
+  ],
+  "styleCase": "文化主题分享、节庆策划、非遗介绍、品牌中国故事",
+  "version": "1.0.0",
+  "source": "builtin"
+}

@@ -257,6 +257,57 @@ const LAYOUT_MASTER_SLOTS: Record<string, LayoutSlot[]> = {
     createSlot('image-title', 'title', true, 'hero', { maxChars: 100 }),
     visualSlot('primary-visual', false, 'hero', 'product-visual', 'preferred', '16:9'),
     createSlot('visual-caption', 'body', true, 'support', { maxChars: 300 })
+  ],
+  'matrix-quadrant': [
+    createSlot('matrix-title', 'title', true, 'hero', { maxChars: 100 }),
+    createSlot('matrix-items', 'comparison', true, 'hero', { maxItems: 4 }),
+    createSlot('matrix-takeaway', 'takeaway', true, 'support', { maxChars: 220 })
+  ],
+  'funnel-stages': [
+    createSlot('funnel-title', 'title', true, 'hero', { maxChars: 100 }),
+    createSlot('funnel-steps', 'timeline', true, 'hero', { maxItems: 5 }),
+    createSlot('funnel-takeaway', 'takeaway', true, 'support', { maxChars: 220 })
+  ],
+  'pyramid-levels': [
+    createSlot('pyramid-title', 'title', true, 'hero', { maxChars: 100 }),
+    createSlot('pyramid-levels', 'body', true, 'hero', { maxItems: 5 }),
+    createSlot('pyramid-takeaway', 'takeaway', false, 'support', { maxChars: 220 })
+  ],
+  'fishbone-causes': [
+    createSlot('fishbone-title', 'title', true, 'hero', { maxChars: 100 }),
+    createSlot('fishbone-effect', 'takeaway', true, 'hero', { maxChars: 160 }),
+    createSlot('fishbone-causes', 'body', true, 'support', { maxItems: 6 })
+  ],
+  'roadmap-gantt': [
+    createSlot('roadmap-title', 'title', true, 'hero', { maxChars: 100 }),
+    createSlot('roadmap-phases', 'timeline', true, 'hero', { maxItems: 6 }),
+    createSlot('roadmap-takeaway', 'takeaway', false, 'support', { maxChars: 220 })
+  ],
+  'network-ecosystem': [
+    createSlot('network-title', 'title', true, 'hero', { maxChars: 100 }),
+    createSlot('network-nodes', 'body', true, 'hero', { maxItems: 8 }),
+    createSlot('network-takeaway', 'takeaway', false, 'support', { maxChars: 220 })
+  ],
+  'flywheel-loop': [
+    createSlot('flywheel-title', 'title', true, 'hero', { maxChars: 100 }),
+    createSlot('flywheel-stages', 'timeline', true, 'hero', { maxItems: 5 }),
+    createSlot('flywheel-takeaway', 'takeaway', true, 'support', { maxChars: 220 })
+  ],
+  'before-after-split': [
+    createSlot('before-after-title', 'title', true, 'hero', { maxChars: 100 }),
+    createSlot('before-state', 'body', true, 'hero', { maxChars: 300 }),
+    createSlot('after-state', 'body', true, 'hero', { maxChars: 300 }),
+    createSlot('before-after-takeaway', 'takeaway', false, 'support', { maxChars: 220 })
+  ],
+  'gauge-kpi-cluster': [
+    createSlot('gauge-title', 'title', true, 'hero', { maxChars: 100 }),
+    createSlot('gauge-metrics', 'metric', true, 'hero', { maxItems: 4 }),
+    createSlot('gauge-takeaway', 'takeaway', true, 'support', { maxChars: 220 })
+  ],
+  'canvas-blocks': [
+    createSlot('canvas-title', 'title', true, 'hero', { maxChars: 100 }),
+    createSlot('canvas-blocks', 'body', true, 'hero', { maxItems: 9 }),
+    createSlot('canvas-takeaway', 'takeaway', false, 'support', { maxChars: 220 })
   ]
 }
 
@@ -584,6 +635,126 @@ const LAYOUT_MASTER_TEMPLATE_DEFINITIONS: LayoutMasterTemplateDefinition[] = [
     preview: 'image-focus',
     prompt:
       'Let the visual field establish the page mood and point of view, then place a concise title and interpretive thread where they create tension or dialogue with the image. Crop, scale, overlay, and annotation are expressive tools; the copy should read like a visual essay, not a caption card.'
+  },
+  {
+    id: 'matrix-quadrant',
+    intent: 'comparison',
+    category: 'comparison',
+    name: 'Quadrant matrix',
+    nameZh: '四象限矩阵',
+    description: 'A two-axis matrix that positions four options against each other.',
+    descriptionZh: '用两条坐标轴把四个选项放进同一张矩阵。',
+    preview: 'versus',
+    prompt:
+      'Plot the content on two explicit axes and place one compact item in each quadrant. Name both axes so the reader can locate every item without a legend, and let relative position express the judgement instead of restating it in prose.'
+  },
+  {
+    id: 'funnel-stages',
+    intent: 'process',
+    category: 'narrative',
+    name: 'Conversion funnel',
+    nameZh: '漏斗转化',
+    description: 'Sequential stages that narrow from a broad entry to a final outcome.',
+    descriptionZh: '从宽入口逐级收窄到最终结果的阶段漏斗。',
+    preview: 'process',
+    prompt:
+      'Stack the stages so width or visual weight narrows from the first to the last. Label each stage with its volume or conversion hint, and keep the drop-off between adjacent stages visually legible rather than equal.'
+  },
+  {
+    id: 'pyramid-levels',
+    intent: 'concept',
+    category: 'content',
+    name: 'Pyramid levels',
+    nameZh: '金字塔层级',
+    description: 'A hierarchy stacked from foundation to apex.',
+    descriptionZh: '从地基到顶点的层级金字塔。',
+    preview: 'editorial',
+    prompt:
+      'Build a clear hierarchy of levels, widest at the base and narrowest at the apex. Each level states its own role in a short phrase; the apex carries the single claim the structure supports.'
+  },
+  {
+    id: 'fishbone-causes',
+    intent: 'concept',
+    category: 'content',
+    name: 'Cause and effect',
+    nameZh: '鱼骨归因',
+    description: 'A spine leading to one effect with grouped causes branching off.',
+    descriptionZh: '一条主干指向结果，分组原因以支线展开。',
+    preview: 'editorial',
+    prompt:
+      'Draw one horizontal spine that ends at the named effect, then branch grouped causes above and below it. Group by category rather than listing flat bullets, and keep each cause to a short label.'
+  },
+  {
+    id: 'roadmap-gantt',
+    intent: 'timeline',
+    category: 'narrative',
+    name: 'Roadmap',
+    nameZh: '路线图',
+    description: 'Workstreams and phases laid across a time axis.',
+    descriptionZh: '在时间轴上铺开工作流与阶段。',
+    preview: 'timeline',
+    prompt:
+      'Lay phases or workstreams across a shared time axis and let bar length encode duration. Keep dependencies readable and call out one milestone as the anchor of the plan.'
+  },
+  {
+    id: 'network-ecosystem',
+    intent: 'concept',
+    category: 'content',
+    name: 'Ecosystem network',
+    nameZh: '生态网络',
+    description: 'A central node connected to a set of partners or entities.',
+    descriptionZh: '中心节点连接一组伙伴或实体的生态网络。',
+    preview: 'editorial',
+    prompt:
+      'Place one hub node and arrange connected nodes around it with visible links and uneven distance for emphasis. Distinguish node roles by size or ring, not by color alone.'
+  },
+  {
+    id: 'flywheel-loop',
+    intent: 'process',
+    category: 'narrative',
+    name: 'Flywheel loop',
+    nameZh: '飞轮闭环',
+    description: 'A reinforcing cycle of stages that returns to its start.',
+    descriptionZh: '首尾相接、逐轮增强的飞轮闭环。',
+    preview: 'process',
+    prompt:
+      'Arrange the stages around a closed loop and make the return arrow explicit. Show how each step feeds the next, and mark the point where the cycle compounds.'
+  },
+  {
+    id: 'before-after-split',
+    intent: 'comparison',
+    category: 'comparison',
+    name: 'Before and after',
+    nameZh: '前后对照',
+    description: 'Two contrasting states side by side with one takeaway.',
+    descriptionZh: '左右并置前后两种状态，并给出一句结论。',
+    preview: 'versus',
+    prompt:
+      'Set the current state and the target state side by side at equal weight, then use one short takeaway to name what changed. Avoid turning either side into a long bullet list.'
+  },
+  {
+    id: 'gauge-kpi-cluster',
+    intent: 'data-focus',
+    category: 'data',
+    name: 'KPI gauges',
+    nameZh: '指标仪表盘',
+    description: 'A small cluster of gauges or ring metrics around one headline number.',
+    descriptionZh: '围绕一个主指标的小型仪表盘。',
+    preview: 'metric-grid',
+    prompt:
+      'Lead with one headline number and support it with a small cluster of gauges or ring metrics. Keep each metric to a label, a value and a target hint; the headline must stay dominant.'
+  },
+  {
+    id: 'canvas-blocks',
+    intent: 'concept',
+    category: 'content',
+    name: 'Canvas blocks',
+    nameZh: '画布九宫格',
+    description: 'A structured grid of labelled blocks that together describe one model.',
+    descriptionZh: '以带标签的方块网格共同描述一个模型。',
+    preview: 'editorial',
+    prompt:
+      'Arrange labelled blocks on a single canvas so the reader can scan the whole model at once. Keep block sizes proportional to importance, leave real gaps between blocks, and avoid collapsing the canvas into a plain table.'
   }
 ]
 

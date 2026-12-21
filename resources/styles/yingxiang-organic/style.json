@@ -1,0 +1,18 @@
+{
+  "style": "yingxiang-organic",
+  "name": {
+    "zh": "苔原",
+    "en": "Tundra Moss"
+  },
+  "description": "苔绿、石灰与圆润轮廓构成的自然有机风",
+  "category": "自然 · 有机",
+  "aliases": [
+    "自然",
+    "有机",
+    "苔绿",
+    "环保"
+  ],
+  "styleCase": "可持续发展报告、环保倡议、农业与食品、户外品牌",
+  "version": "1.0.0",
+  "source": "builtin"
+}
