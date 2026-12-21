@@ -1,0 +1,18 @@
+{
+  "style": "dichan-plan",
+  "name": {
+    "zh": "筑居",
+    "en": "Plan & Brick"
+  },
+  "description": "石灰米与砖红构成的建筑地产风",
+  "category": "地产 · 建筑",
+  "aliases": [
+    "地产",
+    "建筑",
+    "楼盘",
+    "空间"
+  ],
+  "styleCase": "楼盘推介、空间规划、建筑方案",
+  "version": "1.0.0",
+  "source": "builtin"
+}

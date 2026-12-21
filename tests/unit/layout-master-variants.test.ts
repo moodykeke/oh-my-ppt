@@ -4,7 +4,7 @@ import {
   LAYOUT_VARIANT_AXES,
   type LayoutVariantSource
 } from '@shared/layout-master-variants'
-import { getLayoutMasterTemplates } from '@shared/layout-master'
+import { getLayoutMasterTemplates, formatLayoutMasterPrompt } from '@shared/layout-master'
 import { LAYOUT_INTENTS } from '@shared/layout-intent'
 
 const base = (id: string, intent: string): LayoutVariantSource => ({
@@ -70,6 +70,18 @@ describe('layout master library', () => {
       expect(template.slots.length).toBeGreaterThan(0)
       expect(template.prompt.trim().length).toBeGreaterThan(0)
       expect(template.layoutContractVersion).toBe(1)
+    }
+  })
+
+  it('formats a complete prompt for every template with unique slot anchors', () => {
+    const templates = getLayoutMasterTemplates()
+    for (const template of templates) {
+      const prompt = formatLayoutMasterPrompt(template)
+      expect(prompt).toContain(`(${template.id})`)
+      expect(prompt).toContain('data-ppt-slot')
+      const slotIds = template.slots.map((slot) => slot.id)
+      expect(new Set(slotIds).size).toBe(slotIds.length)
+      expect(template.slots.some((slot) => slot.required)).toBe(true)
     }
   })
 })

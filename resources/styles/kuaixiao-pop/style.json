@@ -1,0 +1,18 @@
+{
+  "style": "kuaixiao-pop",
+  "name": {
+    "zh": "快消货架",
+    "en": "Shelf Pop"
+  },
+  "description": "高饱和色块与大字标题构成的快消货架风",
+  "category": "快消 · 零售",
+  "aliases": [
+    "快消",
+    "货架",
+    "促销",
+    "品牌"
+  ],
+  "styleCase": "新品上市、货架方案、促销活动",
+  "version": "1.0.0",
+  "source": "builtin"
+}

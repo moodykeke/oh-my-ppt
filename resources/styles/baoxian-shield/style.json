@@ -1,0 +1,18 @@
+{
+  "style": "baoxian-shield",
+  "name": {
+    "zh": "盾安",
+    "en": "Shield Cover"
+  },
+  "description": "藏蓝与青金构成的保险风控风",
+  "category": "保险 · 风控",
+  "aliases": [
+    "保险",
+    "风控",
+    "保障",
+    "精算"
+  ],
+  "styleCase": "产品说明、风控报告、理赔年报",
+  "version": "1.0.0",
+  "source": "builtin"
+}

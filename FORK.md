@@ -11,6 +11,7 @@
 | `scripts/build-portable.mjs` | 构建编排：vite 构建、electron-builder 出解包目录、官方 asar 打包、产物校验 |
 | `scripts/verify-asar.mjs` | 产物门禁：解析 asar 头部，校验入口可用 |
 | `FORK.md` | 本文件 |
+| `MCP.md` | MCP 接入说明：地址、令牌、工具清单、客户端配置 |
 | `resources/ffmpeg/ffmpeg.exe` | 本地放置，已在 `.gitignore` 中排除 |
 
 商业安装包独有的资源（`resources/layouts`、`resources/assistant-plugins`、`resources/presenter-sync.js`、`resources/tutorial`、额外样式包）与 MCP 服务不属于 Apache-2.0 仓库内容，不复制进分叉。

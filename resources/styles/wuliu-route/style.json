@@ -1,0 +1,18 @@
+{
+  "style": "wuliu-route",
+  "name": {
+    "zh": "链路",
+    "en": "Route Link"
+  },
+  "description": "深靛蓝与路线橙构成的物流链路风",
+  "category": "物流 · 供应链",
+  "aliases": [
+    "物流",
+    "供应链",
+    "仓储",
+    "配送"
+  ],
+  "styleCase": "仓配方案、供应链汇报、网络规划",
+  "version": "1.0.0",
+  "source": "builtin"
+}

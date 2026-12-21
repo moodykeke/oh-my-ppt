@@ -164,6 +164,10 @@ const TOOLS: ToolDefinition[] = [
         imageOnly: {
           type: 'boolean',
           description: 'Render each page as an image slide instead of editable shapes.'
+        },
+        wait: {
+          type: 'boolean',
+          description: 'Wait for completion (default true). Set false to get a jobId and poll get_export_status.'
         }
       },
       required: ['sessionId', 'outputPath'],
@@ -245,6 +249,16 @@ const TOOLS: ToolDefinition[] = [
     }
   },
   {
+    name: 'get_export_status',
+    description: 'Return the status and result of an async export_deck job.',
+    inputSchema: {
+      type: 'object',
+      properties: { jobId: { type: 'string' } },
+      required: ['jobId'],
+      additionalProperties: false
+    }
+  },
+  {
     name: 'list_plugins',
     description: 'List local plugins declared under userData/plugins with their enabled state.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false }
@@ -301,6 +315,11 @@ const textContent = (payload: unknown) => ({
 export async function startMcpServer(options: McpServerOptions): Promise<McpServerHandle> {
   const token = randomBytes(24).toString('hex')
   const { db, version, logger } = options
+
+  const exportJobs = new Map<
+    string,
+    { status: "running" | "completed" | "failed"; result?: unknown; error?: string }
+  >()
 
   const callTool = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
     if (name === 'app_status') {
@@ -530,12 +549,26 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
       if (!sessionId) throw new Error('sessionId is required')
       if (!outputPath) throw new Error('outputPath is required')
       if (!path.isAbsolute(outputPath)) throw new Error('outputPath must be absolute')
-      return exporter.exportPptx({
+      const run = exporter.exportPptx({
         sessionId,
         outputPath,
         pageId,
         imageOnly: args.imageOnly === true
       })
+      if (args.wait === false) {
+        const jobId = randomUUID()
+        exportJobs.set(jobId, { status: 'running' })
+        void run
+          .then((result) => exportJobs.set(jobId, { status: 'completed', result }))
+          .catch((error) =>
+            exportJobs.set(jobId, {
+              status: 'failed',
+              error: error instanceof Error ? error.message : String(error)
+            })
+          )
+        return { jobId, accepted: true, outputPath }
+      }
+      return run
     }
     if (name === 'list_templates') {
       const result = await listTemplates()
@@ -617,6 +650,13 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
         chatType: 'main',
         selectPageIds: resolvedPageIds
       })
+    }
+    if (name === 'get_export_status') {
+      const jobId = typeof args.jobId === 'string' ? args.jobId.trim() : ''
+      if (!jobId) throw new Error('jobId is required')
+      const job = exportJobs.get(jobId)
+      if (!job) throw new Error(`export job not found: ${jobId}`)
+      return { jobId, ...job }
     }
     if (name === 'list_plugins') {
       const plugins = await listPlugins(path.join(app.getPath('userData'), 'plugins'))

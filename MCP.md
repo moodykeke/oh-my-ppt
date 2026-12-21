@@ -19,7 +19,8 @@
 | `generate_deck` | 在已有会话上生成整套演示 |
 | `add_page` | 追加一页 |
 | `edit_deck` | 编辑指定页（`pageIds` 或 `pageNumbers`） |
-| `export_deck` | 导出 PPTX 到绝对路径 |
+| `export_deck` | 导出 PPTX 到绝对路径；`wait:false` 返回 jobId |
+| `get_export_status` | 查询异步导出任务状态与结果 |
 | `get_job` | 按 run id 查生成/编辑状态 |
 | `list_templates` | 本地模板列表 |
 | `create_template` | 把会话存为模板 |
@@ -63,5 +64,5 @@ curl -s -X POST http://127.0.0.1:22470/mcp \
 ## 约定
 
 - `generate_deck` / `add_page` / `edit_deck` 返回 `runId`，用 `get_job` 轮询状态。
-- `export_deck` 同步返回，15 页约 70 秒；`outputPath` 必须是绝对路径。
+- `export_deck` 默认同步返回（15 页约 70 秒）；传 `wait:false` 返回 `jobId`，再用 `get_export_status` 轮询。`outputPath` 必须是绝对路径。
 - 所有写操作都走主进程已有服务，与 UI 共用同一条流水线。

@@ -1,0 +1,18 @@
+{
+  "style": "gaoxiao-ivy",
+  "name": {
+    "zh": "学府",
+    "en": "Ivy Hall"
+  },
+  "description": "学院绿与米白构成的高校学术风",
+  "category": "高校 · 学术",
+  "aliases": [
+    "高校",
+    "学术",
+    "校园",
+    "讲座"
+  ],
+  "styleCase": "招生宣讲、学术讲座、校园规划",
+  "version": "1.0.0",
+  "source": "builtin"
+}
