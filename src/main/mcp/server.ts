@@ -18,6 +18,7 @@ import {
 } from '../generation/add-page-flow'
 import { finalizeGenerationFailure } from '../generation/finalization'
 import { listPlugins } from '../plugins/host'
+import { listTemplates } from '../templates/template-service'
 
 const PROTOCOL_VERSION = '2025-03-26'
 const SERVER_NAME = 'oh-my-ppt'
@@ -163,6 +164,12 @@ const TOOLS: ToolDefinition[] = [
       required: ['sessionId', 'outputPath'],
       additionalProperties: false
     }
+  },
+  {
+    name: 'list_templates',
+    description:
+      'List local deck templates (created from sessions or imported PPTX) with id, title and page count.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false }
   },
   {
     name: 'list_plugins',
@@ -456,6 +463,20 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
         pageId,
         imageOnly: args.imageOnly === true
       })
+    }
+    if (name === 'list_templates') {
+      const result = await listTemplates()
+      return {
+        total: result.items.length,
+        templates: result.items.map((item) => ({
+          id: item.id,
+          name: item.name,
+          description: item.description,
+          pageCount: item.pageCount,
+          source: item.source,
+          tags: item.tags
+        }))
+      }
     }
     if (name === 'list_plugins') {
       const plugins = await listPlugins(path.join(app.getPath('userData'), 'plugins'))
