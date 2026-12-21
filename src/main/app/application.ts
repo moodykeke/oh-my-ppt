@@ -132,7 +132,7 @@ export class MainApplication {
     }
 
     registerLocalAssetProtocol()
-    const { generation, exports, templates } = setupIPC(window, this.db, this.agentManager)
+    const { generation, exports, templates, deckEdit } = setupIPC(window, this.db, this.agentManager)
     registerWindowControlHandlers()
     scheduleUpdateNotification(window)
 
@@ -142,7 +142,8 @@ export class MainApplication {
       logger: log,
       generation,
       exports,
-      templates
+      templates,
+      deckEdit
     })
       .then((handle) => {
         this.mcpServer = handle

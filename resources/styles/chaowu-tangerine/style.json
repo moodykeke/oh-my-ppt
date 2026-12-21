@@ -1,0 +1,18 @@
+{
+  "style": "chaowu-tangerine",
+  "name": {
+    "zh": "超物橘",
+    "en": "Tangerine Pop"
+  },
+  "description": "奶油白与橘红撞色构成的零售活力风",
+  "category": "零售 · 活力",
+  "aliases": [
+    "零售",
+    "活力",
+    "促销",
+    "消费"
+  ],
+  "styleCase": "新品发布、促销活动、消费洞察、门店方案",
+  "version": "1.0.0",
+  "source": "builtin"
+}

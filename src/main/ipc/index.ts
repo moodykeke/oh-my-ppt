@@ -51,7 +51,12 @@ export function setupIPC(
   mainWindow: BrowserWindow,
   db: PPTDatabase,
   agentManager: AgentManager
-): { generation: GenerationBridge; exports: ExportBridge; templates: TemplateBridge } {
+): {
+  generation: GenerationBridge
+  exports: ExportBridge
+  templates: TemplateBridge
+  deckEdit: ReturnType<typeof registerDeckEditJobHandlers>
+} {
   const runtimeEvents = new TypedEventBus({
     onListenerError: (error, event) => {
       console.warn('[runtime:event] listener failed', {
@@ -194,5 +199,10 @@ export function setupIPC(
   registerHtmlEditorHandlers(context)
   registerHtmlEditorAiHandlers(context)
   registerPluginHandlers()
-  return { generation: generationBridge, exports: exportBridge, templates: templateBridge }
+  return {
+    generation: generationBridge,
+    exports: exportBridge,
+    templates: templateBridge,
+    deckEdit: deckEditJobs
+  }
 }

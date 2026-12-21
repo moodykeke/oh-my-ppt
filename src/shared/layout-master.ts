@@ -308,6 +308,32 @@ const LAYOUT_MASTER_SLOTS: Record<string, LayoutSlot[]> = {
     createSlot('canvas-title', 'title', true, 'hero', { maxChars: 100 }),
     createSlot('canvas-blocks', 'body', true, 'hero', { maxItems: 9 }),
     createSlot('canvas-takeaway', 'takeaway', false, 'support', { maxChars: 220 })
+  ],
+  'five-w-one-h': [
+    createSlot('fivew-title', 'title', true, 'hero', { maxChars: 100 }),
+    createSlot('fivew-lenses', 'body', true, 'hero', { maxItems: 6 }),
+    createSlot('fivew-takeaway', 'takeaway', false, 'support', { maxChars: 220 })
+  ],
+  'double-diamond': [
+    createSlot('diamond-title', 'title', true, 'hero', { maxChars: 100 }),
+    createSlot('diamond-phases', 'timeline', true, 'hero', { maxItems: 4 }),
+    createSlot('diamond-takeaway', 'takeaway', true, 'support', { maxChars: 220 })
+  ],
+  'dumbbell-range': [
+    createSlot('dumbbell-title', 'title', true, 'hero', { maxChars: 100 }),
+    createSlot('dumbbell-range', 'chart', true, 'hero'),
+    createSlot('dumbbell-takeaway', 'takeaway', true, 'support', { maxChars: 220 })
+  ],
+  'bridge-contrast': [
+    createSlot('bridge-title', 'title', true, 'hero', { maxChars: 100 }),
+    createSlot('bridge-left', 'body', true, 'hero', { maxChars: 260 }),
+    createSlot('bridge-right', 'body', true, 'hero', { maxChars: 260 }),
+    createSlot('bridge-link', 'takeaway', true, 'support', { maxChars: 180 })
+  ],
+  'dense-modules': [
+    createSlot('dense-title', 'title', true, 'hero', { maxChars: 100 }),
+    createSlot('dense-modules', 'body', true, 'hero', { maxItems: 8 }),
+    createSlot('dense-takeaway', 'takeaway', false, 'support', { maxChars: 220 })
   ]
 }
 
@@ -755,6 +781,66 @@ const LAYOUT_MASTER_TEMPLATE_DEFINITIONS: LayoutMasterTemplateDefinition[] = [
     preview: 'editorial',
     prompt:
       'Arrange labelled blocks on a single canvas so the reader can scan the whole model at once. Keep block sizes proportional to importance, leave real gaps between blocks, and avoid collapsing the canvas into a plain table.'
+  },
+  {
+    id: 'five-w-one-h',
+    intent: 'concept',
+    category: 'content',
+    name: 'Five W one H',
+    nameZh: '5W1H 六面',
+    description: 'One subject examined through six fixed question lenses.',
+    descriptionZh: '用六个固定提问角度把同一主题拆开讲透。',
+    preview: 'editorial',
+    prompt:
+      'Examine one subject through six question lenses and give each lens a short, concrete answer. Arrange the lenses as a readable constellation rather than a flat list, and let the most consequential answer carry the most weight.'
+  },
+  {
+    id: 'double-diamond',
+    intent: 'process',
+    category: 'narrative',
+    name: 'Double diamond',
+    nameZh: '双钻模型',
+    description: 'Two divergent-then-convergent cycles for problem and solution.',
+    descriptionZh: '问题与方案各一次发散收敛的双钻结构。',
+    preview: 'process',
+    prompt:
+      'Show two successive diverge-then-converge cycles, one for framing the problem and one for shaping the solution. Mark the brief between them and label each diamond by what it produces, not by generic process words.'
+  },
+  {
+    id: 'dumbbell-range',
+    intent: 'data-focus',
+    category: 'data',
+    name: 'Dumbbell range',
+    nameZh: '哑铃区间',
+    description: 'Pairs of start and end values joined across a shared axis.',
+    descriptionZh: '同一坐标轴上用连线连接起点与终点的区间对比。',
+    preview: 'chart-side',
+    prompt:
+      'Plot start and end pairs on one shared axis and connect each pair with a line so the gap reads instantly. Sort by gap size or magnitude, label only the endpoints, and reserve color for the direction of change.'
+  },
+  {
+    id: 'bridge-contrast',
+    intent: 'comparison',
+    category: 'comparison',
+    name: 'Bridge contrast',
+    nameZh: '桥接对照',
+    description: 'Two positions connected by an explicit bridge of reasoning.',
+    descriptionZh: '两个立场之间由一条显式的论证桥连接。',
+    preview: 'versus',
+    prompt:
+      'Place two opposing positions at opposite sides and make the bridge between them the hero element. State what each side believes in one line, then let the bridge name the condition, trade-off, or principle that connects them.'
+  },
+  {
+    id: 'dense-modules',
+    intent: 'data-focus',
+    category: 'data',
+    name: 'Dense modules',
+    nameZh: '密集模块',
+    description: 'A deliberate high-density grid of compact evidence modules.',
+    descriptionZh: '以高密度网格承载紧凑证据模块，适合信息量大的页面。',
+    preview: 'metric-grid',
+    prompt:
+      'Use a compact grid of small evidence modules with clear grouping and real gaps. Each module carries one label and one value or fact; the page may be dense, but alignment and grouping must make the structure scannable at a glance.'
   }
 ]
 

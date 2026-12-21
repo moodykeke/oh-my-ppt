@@ -52,6 +52,9 @@ export interface McpServerOptions {
   generation?: GenerationBridge
   exports?: ExportBridge
   templates?: TemplateBridge
+  deckEdit?: {
+    start: (event: never, payload: unknown) => Promise<{ success: boolean; runId?: string; alreadyRunning?: boolean }>
+  }
 }
 
 export interface McpServerHandle {
@@ -217,6 +220,22 @@ const TOOLS: ToolDefinition[] = [
       type: 'object',
       properties: { templateId: { type: 'string' } },
       required: ['templateId'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'edit_deck',
+    description:
+      'Edit selected pages of a session with a natural-language instruction. Returns a run id; poll get_job.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sessionId: { type: 'string' },
+        userMessage: { type: 'string' },
+        pageIds: { type: 'array', items: { type: 'string' }, description: 'Page ids to edit.' },
+        modelConfigId: { type: 'string' }
+      },
+      required: ['sessionId', 'userMessage', 'pageIds'],
       additionalProperties: false
     }
   },
@@ -558,6 +577,28 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
       const templateId = typeof args.templateId === 'string' ? args.templateId.trim() : ''
       if (!templateId) throw new Error('templateId is required')
       return bridge.deleteTemplate(templateId)
+    }
+    if (name === 'edit_deck') {
+      const service = options.deckEdit
+      if (!service) throw new Error('deck edit service is unavailable')
+      const sessionId = typeof args.sessionId === 'string' ? args.sessionId.trim() : ''
+      const userMessage = typeof args.userMessage === 'string' ? args.userMessage.trim() : ''
+      const pageIds = Array.isArray(args.pageIds) ? args.pageIds.map(String).filter(Boolean) : []
+      const modelConfigId =
+        typeof args.modelConfigId === 'string' && args.modelConfigId.trim()
+          ? args.modelConfigId.trim()
+          : undefined
+      if (!sessionId) throw new Error('sessionId is required')
+      if (!userMessage) throw new Error('userMessage is required')
+      if (pageIds.length === 0) throw new Error('pageIds is required')
+      return service.start({} as never, {
+        sessionId,
+        userMessage,
+        modelConfigId,
+        type: 'page',
+        chatType: 'main',
+        selectPageIds: pageIds
+      })
     }
     if (name === 'list_plugins') {
       const plugins = await listPlugins(path.join(app.getPath('userData'), 'plugins'))

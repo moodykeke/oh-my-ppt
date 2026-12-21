@@ -1,0 +1,18 @@
+{
+  "style": "zhengyuan-vermilion",
+  "name": {
+    "zh": "正院朱",
+    "en": "Civic Vermilion"
+  },
+  "description": "正红、米白与对称构图构成的庄重政务风",
+  "category": "政务 · 庄重",
+  "aliases": [
+    "政务",
+    "庄重",
+    "汇报",
+    "党建"
+  ],
+  "styleCase": "政务汇报、政策解读、党建宣讲、年度总结",
+  "version": "1.0.0",
+  "source": "builtin"
+}

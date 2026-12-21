@@ -1,0 +1,18 @@
+{
+  "style": "zhuoli-bourse",
+  "name": {
+    "zh": "卓立",
+    "en": "Bourse Navy"
+  },
+  "description": "海军蓝与香槟金构成的稳健金融风",
+  "category": "金融 · 稳健",
+  "aliases": [
+    "金融",
+    "稳健",
+    "年报",
+    "投资"
+  ],
+  "styleCase": "年报发布、投资路演、资产配置、风险管理",
+  "version": "1.0.0",
+  "source": "builtin"
+}

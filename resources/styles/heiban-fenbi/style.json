@@ -1,0 +1,18 @@
+{
+  "style": "heiban-fenbi",
+  "name": {
+    "zh": "黑板粉笔",
+    "en": "Chalkboard"
+  },
+  "description": "墨绿黑板与粉笔白构成的教学板书风",
+  "category": "教育 · 课堂",
+  "aliases": [
+    "教育",
+    "课堂",
+    "板书",
+    "教学"
+  ],
+  "styleCase": "课堂讲义、知识梳理、公开课、培训",
+  "version": "1.0.0",
+  "source": "builtin"
+}

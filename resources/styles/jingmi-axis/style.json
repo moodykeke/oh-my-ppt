@@ -1,0 +1,18 @@
+{
+  "style": "jingmi-axis",
+  "name": {
+    "zh": "精密轴线",
+    "en": "Precision Axis"
+  },
+  "description": "钢灰蓝与工程橙构成的制造精密风",
+  "category": "制造 · 精密",
+  "aliases": [
+    "制造",
+    "工程",
+    "精密",
+    "工厂"
+  ],
+  "styleCase": "工艺说明、产线方案、质量报告、设备介绍",
+  "version": "1.0.0",
+  "source": "builtin"
+}
