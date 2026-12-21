@@ -19,8 +19,8 @@
 | `generate_deck` | 在已有会话上生成整套演示 |
 | `add_page` | 追加一页 |
 | `edit_deck` | 编辑指定页（`pageIds` 或 `pageNumbers`） |
-| `export_deck` | 导出 PPTX 到绝对路径；`wait:false` 返回 jobId |
-| `get_export_status` | 查询异步导出任务状态与结果 |
+| `export_deck` | 导出 PPTX 到绝对路径；支持 `pageId` 或 `pageNumbers`（单页）；`wait:false` 返回 jobId |
+| `get_export_status` | 查询异步导出任务状态与结果（持久化，重启后可查） |
 | `get_job` | 按 run id 查生成/编辑状态 |
 | `list_templates` | 本地模板列表 |
 | `create_template` | 把会话存为模板 |
@@ -60,6 +60,22 @@ curl -s -X POST http://127.0.0.1:22470/mcp \
   }
 }
 ```
+
+## 异步导出
+
+`export_deck` 传 `wait:false` 立即返回 `jobId`，任务在后台执行；用 `get_export_status` 轮询：
+
+```bash
+# 1. 发起异步导出
+curl -s -X POST http://127.0.0.1:22470/mcp \n  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \n  -d '{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"export_deck","arguments":{"sessionId":"<id>","outputPath":"C:/out/deck.pptx","wait":false}}}'
+# => {"jobId":"8029853b-...","accepted":true,"outputPath":"C:/out/deck.pptx"}
+
+# 2. 轮询状态
+curl -s -X POST http://127.0.0.1:22470/mcp \n  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \n  -d '{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"get_export_status","arguments":{"jobId":"8029853b-..."}}}'
+# => {"status":"running"} -> {"status":"completed","result":{"path":"...","pageCount":15,"warnings":[...]}}
+```
+
+任务状态写入 `settings` 表（键 `mcp_export_jobs`），最多保留 50 条；应用重启后仍可用 `get_export_status` 查询历史任务。
 
 ## 约定
 

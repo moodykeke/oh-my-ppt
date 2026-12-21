@@ -168,6 +168,11 @@ const TOOLS: ToolDefinition[] = [
         wait: {
           type: 'boolean',
           description: 'Wait for completion (default true). Set false to get a jobId and poll get_export_status.'
+        },
+        pageNumbers: {
+          type: 'array',
+          items: { type: 'number' },
+          description: 'Convenience: export one page by page number instead of pageId.'
         }
       },
       required: ['sessionId', 'outputPath'],
@@ -316,10 +321,35 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
   const token = randomBytes(24).toString('hex')
   const { db, version, logger } = options
 
-  const exportJobs = new Map<
-    string,
-    { status: "running" | "completed" | "failed"; result?: unknown; error?: string }
-  >()
+  const EXPORT_JOBS_KEY = 'mcp_export_jobs'
+  type ExportJobRecord = {
+    status: 'running' | 'completed' | 'failed'
+    sessionId?: string
+    outputPath?: string
+    result?: unknown
+    error?: string
+    updatedAt?: number
+  }
+  let exportJobs: Record<string, ExportJobRecord> = {}
+  try {
+    const stored = await db.getSetting<Record<string, ExportJobRecord>>(EXPORT_JOBS_KEY)
+    if (stored && typeof stored === 'object' && !Array.isArray(stored)) exportJobs = stored
+  } catch {
+    exportJobs = {}
+  }
+  const persistExportJobs = async (): Promise<void> => {
+    const ids = Object.keys(exportJobs)
+      .sort((a, b) => (exportJobs[b].updatedAt ?? 0) - (exportJobs[a].updatedAt ?? 0))
+      .slice(0, 50)
+    const trimmed: Record<string, ExportJobRecord> = {}
+    for (const id of ids) trimmed[id] = exportJobs[id]
+    exportJobs = trimmed
+    try {
+      await db.setSetting(EXPORT_JOBS_KEY, exportJobs)
+    } catch {
+      // 持久化失败不阻断导出
+    }
+  }
 
   const callTool = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
     if (name === 'app_status') {
@@ -549,23 +579,50 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
       if (!sessionId) throw new Error('sessionId is required')
       if (!outputPath) throw new Error('outputPath is required')
       if (!path.isAbsolute(outputPath)) throw new Error('outputPath must be absolute')
+      const pageNumbers = Array.isArray(args.pageNumbers)
+        ? args.pageNumbers.map(Number).filter((value) => Number.isFinite(value))
+        : []
+      let resolvedPageId = pageId
+      if (!resolvedPageId && pageNumbers.length > 0) {
+        if (pageNumbers.length > 1) {
+          throw new Error('export_deck exports one page at a time; pass a single pageNumber')
+        }
+        const pages = await db.listSessionPages(sessionId)
+        const match = pages.find((page) => page.page_number === pageNumbers[0])
+        if (!match) throw new Error('no pages matched the given pageNumbers')
+        resolvedPageId = match.id
+      }
       const run = exporter.exportPptx({
         sessionId,
         outputPath,
-        pageId,
+        pageId: resolvedPageId,
         imageOnly: args.imageOnly === true
       })
       if (args.wait === false) {
         const jobId = randomUUID()
-        exportJobs.set(jobId, { status: 'running' })
+        exportJobs[jobId] = { status: 'running', sessionId, outputPath, updatedAt: Date.now() }
+        void persistExportJobs()
         void run
-          .then((result) => exportJobs.set(jobId, { status: 'completed', result }))
-          .catch((error) =>
-            exportJobs.set(jobId, {
+          .then((result) => {
+            exportJobs[jobId] = {
+              status: 'completed',
+              sessionId,
+              outputPath,
+              result,
+              updatedAt: Date.now()
+            }
+            return persistExportJobs()
+          })
+          .catch((error) => {
+            exportJobs[jobId] = {
               status: 'failed',
-              error: error instanceof Error ? error.message : String(error)
-            })
-          )
+              sessionId,
+              outputPath,
+              error: error instanceof Error ? error.message : String(error),
+              updatedAt: Date.now()
+            }
+            return persistExportJobs()
+          })
         return { jobId, accepted: true, outputPath }
       }
       return run
@@ -654,7 +711,7 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
     if (name === 'get_export_status') {
       const jobId = typeof args.jobId === 'string' ? args.jobId.trim() : ''
       if (!jobId) throw new Error('jobId is required')
-      const job = exportJobs.get(jobId)
+      const job = exportJobs[jobId]
       if (!job) throw new Error(`export job not found: ${jobId}`)
       return { jobId, ...job }
     }
