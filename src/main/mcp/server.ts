@@ -173,6 +173,10 @@ const TOOLS: ToolDefinition[] = [
           type: 'array',
           items: { type: 'number' },
           description: 'Convenience: export one page by page number instead of pageId.'
+        },
+        includeProgress: {
+          type: 'boolean',
+          description: 'Sync mode only: include the final progress value in the response.'
         }
       },
       required: ['sessionId', 'outputPath'],
@@ -340,6 +344,7 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
     stage?: string
     result?: unknown
     error?: string
+    cancelledByUser?: boolean
     updatedAt?: number
   }
   const exportCancels = new Map<string, { cancelled: boolean }>()
@@ -623,6 +628,8 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
       const asyncMode = args.wait === false
       const jobId = asyncMode ? randomUUID() : null
       const cancelFlag = { cancelled: false }
+      const includeProgress = args.includeProgress === true
+      let lastProgress = 0
       if (jobId) exportCancels.set(jobId, cancelFlag)
       const run = exporter.exportPptx({
         sessionId,
@@ -638,7 +645,11 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
               job.stage = payload.stage
               job.updatedAt = Date.now()
             }
-          : undefined
+          : includeProgress
+            ? (payload) => {
+                lastProgress = payload.progress
+              }
+            : undefined
       })
       if (asyncMode && jobId) {
         exportJobs[jobId] = {
@@ -676,7 +687,8 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
           .finally(() => exportCancels.delete(jobId))
         return { jobId, accepted: true, outputPath }
       }
-      return run
+      const finalResult = await run
+      return includeProgress ? { ...finalResult, progress: lastProgress } : finalResult
     }
     if (name === 'list_templates') {
       const result = await listTemplates()
@@ -772,6 +784,12 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
       const flag = exportCancels.get(jobId)
       if (!flag) throw new Error(`export job not running: ${jobId}`)
       flag.cancelled = true
+      const job = exportJobs[jobId]
+      if (job) {
+        job.cancelledByUser = true
+        job.updatedAt = Date.now()
+        void persistExportJobs()
+      }
       return { jobId, cancelling: true }
     }
     if (name === 'list_plugins') {

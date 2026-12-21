@@ -79,7 +79,8 @@ curl -s -X POST http://127.0.0.1:22470/mcp \n  -H "Authorization: Bearer $TOKEN"
 任务状态写入 `settings` 表（键 `mcp_export_jobs`），最多保留 50 条；应用重启后仍可用 `get_export_status` 查询历史任务。重启时遗留的 `running` 任务会被标记为 `failed`（原因 `interrupted by app restart`）。
 
 - `get_export_status` 返回 `progress` 与 `stage`（`preparing` / `rendering` / `packaging` / `writing`）。
-- `cancel_export` 设置取消标记，导出在下一页边界停止，状态变为 `cancelled`。
+- `cancel_export` 设置取消标记，导出在下一页边界停止，状态变为 `cancelled`，任务记录带 `cancelledByUser: true`。
+- 同步模式可传 `includeProgress: true`，返回结果附带最终 `progress`。
 
 ## 约定
 
