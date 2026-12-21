@@ -264,6 +264,16 @@ const TOOLS: ToolDefinition[] = [
     }
   },
   {
+    name: 'cancel_export',
+    description: 'Request cancellation of a running async export job.',
+    inputSchema: {
+      type: 'object',
+      properties: { jobId: { type: 'string' } },
+      required: ['jobId'],
+      additionalProperties: false
+    }
+  },
+  {
     name: 'list_plugins',
     description: 'List local plugins declared under userData/plugins with their enabled state.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false }
@@ -323,19 +333,35 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
 
   const EXPORT_JOBS_KEY = 'mcp_export_jobs'
   type ExportJobRecord = {
-    status: 'running' | 'completed' | 'failed'
+    status: 'running' | 'completed' | 'failed' | 'cancelled'
     sessionId?: string
     outputPath?: string
+    progress?: number
+    stage?: string
     result?: unknown
     error?: string
     updatedAt?: number
   }
+  const exportCancels = new Map<string, { cancelled: boolean }>()
   let exportJobs: Record<string, ExportJobRecord> = {}
+  void 0
   try {
     const stored = await db.getSetting<Record<string, ExportJobRecord>>(EXPORT_JOBS_KEY)
     if (stored && typeof stored === 'object' && !Array.isArray(stored)) exportJobs = stored
   } catch {
     exportJobs = {}
+  }
+  let recoveredStaleJobs = false
+  for (const [id, record] of Object.entries(exportJobs)) {
+    if (record.status === 'running') {
+      exportJobs[id] = {
+        ...record,
+        status: 'failed',
+        error: 'interrupted by app restart',
+        updatedAt: Date.now()
+      }
+      recoveredStaleJobs = true
+    }
   }
   const persistExportJobs = async (): Promise<void> => {
     const ids = Object.keys(exportJobs)
@@ -350,6 +376,8 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
       // 持久化失败不阻断导出
     }
   }
+
+  if (recoveredStaleJobs) await persistExportJobs()
 
   const callTool = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
     if (name === 'app_status') {
@@ -592,15 +620,35 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
         if (!match) throw new Error('no pages matched the given pageNumbers')
         resolvedPageId = match.id
       }
+      const asyncMode = args.wait === false
+      const jobId = asyncMode ? randomUUID() : null
+      const cancelFlag = { cancelled: false }
+      if (jobId) exportCancels.set(jobId, cancelFlag)
       const run = exporter.exportPptx({
         sessionId,
         outputPath,
         pageId: resolvedPageId,
-        imageOnly: args.imageOnly === true
+        imageOnly: args.imageOnly === true,
+        isCancelled: () => cancelFlag.cancelled,
+        onProgress: jobId
+          ? (payload) => {
+              const job = exportJobs[jobId]
+              if (!job) return
+              job.progress = payload.progress
+              job.stage = payload.stage
+              job.updatedAt = Date.now()
+            }
+          : undefined
       })
-      if (args.wait === false) {
-        const jobId = randomUUID()
-        exportJobs[jobId] = { status: 'running', sessionId, outputPath, updatedAt: Date.now() }
+      if (asyncMode && jobId) {
+        exportJobs[jobId] = {
+          status: 'running',
+          sessionId,
+          outputPath,
+          progress: 0,
+          stage: 'preparing',
+          updatedAt: Date.now()
+        }
         void persistExportJobs()
         void run
           .then((result) => {
@@ -608,21 +656,24 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
               status: 'completed',
               sessionId,
               outputPath,
+              progress: 100,
               result,
               updatedAt: Date.now()
             }
             return persistExportJobs()
           })
           .catch((error) => {
+            const message = error instanceof Error ? error.message : String(error)
             exportJobs[jobId] = {
-              status: 'failed',
+              status: message === 'export cancelled' ? 'cancelled' : 'failed',
               sessionId,
               outputPath,
-              error: error instanceof Error ? error.message : String(error),
+              error: message,
               updatedAt: Date.now()
             }
             return persistExportJobs()
           })
+          .finally(() => exportCancels.delete(jobId))
         return { jobId, accepted: true, outputPath }
       }
       return run
@@ -714,6 +765,14 @@ export async function startMcpServer(options: McpServerOptions): Promise<McpServ
       const job = exportJobs[jobId]
       if (!job) throw new Error(`export job not found: ${jobId}`)
       return { jobId, ...job }
+    }
+    if (name === 'cancel_export') {
+      const jobId = typeof args.jobId === 'string' ? args.jobId.trim() : ''
+      if (!jobId) throw new Error('jobId is required')
+      const flag = exportCancels.get(jobId)
+      if (!flag) throw new Error(`export job not running: ${jobId}`)
+      flag.cancelled = true
+      return { jobId, cancelling: true }
     }
     if (name === 'list_plugins') {
       const plugins = await listPlugins(path.join(app.getPath('userData'), 'plugins'))

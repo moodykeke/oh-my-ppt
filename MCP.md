@@ -20,7 +20,8 @@
 | `add_page` | 追加一页 |
 | `edit_deck` | 编辑指定页（`pageIds` 或 `pageNumbers`） |
 | `export_deck` | 导出 PPTX 到绝对路径；支持 `pageId` 或 `pageNumbers`（单页）；`wait:false` 返回 jobId |
-| `get_export_status` | 查询异步导出任务状态与结果（持久化，重启后可查） |
+| `get_export_status` | 查询异步导出任务状态、进度与结果（持久化，重启后可查） |
+| `cancel_export` | 请求取消正在运行的异步导出任务 |
 | `get_job` | 按 run id 查生成/编辑状态 |
 | `list_templates` | 本地模板列表 |
 | `create_template` | 把会话存为模板 |
@@ -75,7 +76,10 @@ curl -s -X POST http://127.0.0.1:22470/mcp \n  -H "Authorization: Bearer $TOKEN"
 # => {"status":"running"} -> {"status":"completed","result":{"path":"...","pageCount":15,"warnings":[...]}}
 ```
 
-任务状态写入 `settings` 表（键 `mcp_export_jobs`），最多保留 50 条；应用重启后仍可用 `get_export_status` 查询历史任务。
+任务状态写入 `settings` 表（键 `mcp_export_jobs`），最多保留 50 条；应用重启后仍可用 `get_export_status` 查询历史任务。重启时遗留的 `running` 任务会被标记为 `failed`（原因 `interrupted by app restart`）。
+
+- `get_export_status` 返回 `progress` 与 `stage`（`preparing` / `rendering` / `packaging` / `writing`）。
+- `cancel_export` 设置取消标记，导出在下一页边界停止，状态变为 `cancelled`。
 
 ## 约定
 

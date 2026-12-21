@@ -297,6 +297,8 @@ export interface ExportBridge {
     outputPath: string
     pageId?: string
     imageOnly?: boolean
+    onProgress?: (payload: { stage: string; progress: number; current: number; total: number }) => void
+    isCancelled?: () => boolean
   }) => Promise<{ path: string; pageCount: number; warnings: string[] }>
 }
 
@@ -314,6 +316,7 @@ interface PptxCoreArgs {
   captureSettleMs: number
   db: IpcContext['db']
   onProgress?: (payload: { stage: ExportProgressStage; progress: number; current: number; total: number }) => void
+  isCancelled?: () => boolean
 }
 
 /** PPTX 导出核心：不弹对话框、不打开资源管理器，供 MCP 调用。 */
@@ -333,15 +336,21 @@ async function buildPptxToPath(
     pageReadyTimeoutMs,
     captureSettleMs,
     db,
-    onProgress
+    onProgress,
+    isCancelled
   } = args
   const pptxLayout = resolvePptxExportLayout(slideSize)
   const warnings: string[] = []
   let extractedCount = 0
+  const checkCancelled = (): void => {
+    if (isCancelled?.()) throw new Error('export cancelled')
+  }
+  checkCancelled()
   onProgress?.({ stage: 'preparing', progress: 3, current: 0, total: pages.length })
 
   const slides: HtmlToPptxSlide[] = []
   for (let start = 0; start < pages.length; start += EXPORT_PAGE_RENDER_CONCURRENCY) {
+    checkCancelled()
     const pageBatch = pages.slice(start, start + EXPORT_PAGE_RENDER_CONCURRENCY)
     const extractedPages = await mapPageBatch(pageBatch, async (page) => {
       log.info('[export:pptx] extract page', {
@@ -407,6 +416,7 @@ async function buildPptxToPath(
     }
   }
 
+  checkCancelled()
   onProgress?.({ stage: 'writing', progress: 94, current: pages.length, total: pages.length })
   const size = { widthIn: pptxLayout.slideWidthIn, heightIn: pptxLayout.slideHeightIn }
   try {
@@ -1323,7 +1333,9 @@ export function registerExportHandlers(ctx: IpcContext): ExportBridge {
     sessionId,
     outputPath,
     pageId,
-    imageOnly
+    imageOnly,
+    onProgress,
+    isCancelled
   }) => {
     const { session, pages: allPages, projectDir } = await resolveSessionPageFiles(sessionId)
     const slideSize = requireSessionSlideSize(session)
@@ -1347,7 +1359,9 @@ export function registerExportHandlers(ctx: IpcContext): ExportBridge {
       waitForPrintReadySignal,
       pageReadyTimeoutMs: ctx.EXPORT_PAGE_READY_TIMEOUT_MS,
       captureSettleMs: ctx.EXPORT_CAPTURE_SETTLE_MS,
-      db
+      db,
+      onProgress: onProgress as PptxCoreArgs['onProgress'],
+      isCancelled
     })
   }
 
